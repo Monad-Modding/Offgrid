@@ -53,7 +53,14 @@ public abstract class EntityMixin {
     private InsideBlockEffectApplier.StepBasedCollector insideEffectCollector;
     *///?}
 
-    //? if >=26 {
+    //? if >=26.4 {
+    /*@Inject(method = "applyEffectsFromBlocks(Ljava/util/List;Z)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;checkInsideBlocks(Ljava/util/List;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;)V", shift = At.Shift.AFTER))
+    private void offgrid$insideOverlays(List<?> movements, boolean accumulateFallDistace, CallbackInfo ci) {
+        Level level = this.level();
+        Entity self = (Entity) (Object) this;
+        this.offgrid$touchOverlays((host, overlay) -> overlay.getState().entityInside(level, host, self, this.insideEffectCollector, true));
+    }
+    *///?} else if >=26 {
     /*@Inject(method = "applyEffectsFromBlocks(Ljava/util/List;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;checkInsideBlocks(Ljava/util/List;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;)V", shift = At.Shift.AFTER))
     private void offgrid$insideOverlays(List<?> movements, CallbackInfo ci) {
         Level level = this.level();
@@ -112,8 +119,16 @@ public abstract class EntityMixin {
     private void offgrid$offgridStepSound(BlockPos pos, BlockState state, CallbackInfo ci) {
         BlockState stepped = this.offgrid$steppedState(pos, state);
         if (stepped == null) return;
+        //? if >=26.4 {
+        /*var sound = stepped.getSounds(level());
+        sound.stepSound().ifPresent(stepSound -> {
+            ((Entity) (Object) this).playSound(stepSound, sound.volume() * 0.15f, sound.pitch());
+        });
+        *///?} else {
         SoundType sound = stepped.getSoundType();
         ((Entity) (Object) this).playSound(sound.getStepSound(), sound.getVolume() * 0.15f, sound.getPitch());
+        //?}
+
         ci.cancel();
     }
 

@@ -4,6 +4,9 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.tazer.offgrid.world.*;
+//? if >=26.4 {
+/*import net.minecraft.commands.CommandPermissionLevels;
+*///?}
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -17,7 +20,9 @@ public class OffgridCommand {
 
     public static LiteralArgumentBuilder<CommandSourceStack> build() {
         return Commands.literal("offgrid")
-                //? if >=26 {
+                //? if >=26.4 {
+                /*.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                *///?} else if >=26 {
                 /*.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 *///?} else {
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))

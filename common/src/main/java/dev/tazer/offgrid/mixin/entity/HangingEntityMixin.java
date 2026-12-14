@@ -6,6 +6,7 @@ import dev.tazer.offgrid.world.Overlays;
 import dev.tazer.offgrid.world.SurfaceMounted;
 import dev.tazer.offgrid.world.SurfaceMounts;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -63,6 +64,13 @@ public abstract class HangingEntityMixin extends BlockAttachedEntity {
     //? if >=26 {
     /*@Shadow
     protected abstract void setDirectionRaw(Direction direction);
+    *///?}
+
+    //? if >=26.4 {
+    /*@Inject(method = "recreateFromPacket", at = @At("HEAD"))
+    private void offgrid$keepFlatTop(ClientboundAddEntityPacket packet, CallbackInfo ci) {
+        this.setYRot(packet.getYRot());
+    }
     *///?}
 
     //? if >=1.21 {

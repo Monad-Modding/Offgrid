@@ -8,6 +8,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+//? if >=26.4 {
+/*import net.minecraft.world.level.block.sounds.BlockSoundSets;
+*///?}
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 //? if >=1.21.2 {
@@ -43,6 +46,7 @@ public class OffgridBlocks {
     }
 
     private static BlockBehaviour.Properties mixedSlabProperties() {
+        //~ if >=26.4 'SoundType'->'BlockSoundSets'
         BlockBehaviour.Properties properties = BlockBehaviour.Properties.of().mapColor(MapColor.STONE).sound(SoundType.STONE).strength(2, 6).noLootTable()
                 .lightLevel(state -> state.getValue(MixedSlabBlock.LIGHT))
                 .isRedstoneConductor((state, level, pos) -> state.getValue(MixedSlabBlock.OPAQUE))

@@ -36,10 +36,12 @@ public abstract class PaintingMixin extends HangingEntity {
         super(type, level);
     }
 
+    //? if <26.4 {
     @Inject(method = "recreateFromPacket", at = @At("HEAD"))
     private void offgrid$keepFlatTop(ClientboundAddEntityPacket packet, CallbackInfo ci) {
         this.setYRot(packet.getYRot());
     }
+    //?}
 
     //? if >=1.21 {
     @Inject(method = "calculateBoundingBox", at = @At("HEAD"), cancellable = true)

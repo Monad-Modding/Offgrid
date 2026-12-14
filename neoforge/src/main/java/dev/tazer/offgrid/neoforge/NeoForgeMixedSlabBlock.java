@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -28,6 +29,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ItemAbility;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.Optional;
 
 public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
 
@@ -59,6 +62,7 @@ public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
         return half.canHarvestBlock(level, pos, player);
     }
 
+    //? if <26.4 {
     @Override
     public SoundType getSoundType(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
         BlockState half = MixedSlabs.placedHalf();
@@ -74,6 +78,23 @@ public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
 
         return half == null ? super.getSoundType(state, level, pos, entity) : half.getSoundType(level, pos, entity);
     }
+    //?} else {
+    /*@Override
+    public Optional<ResourceKey<BlockSoundSet>> getSounds(BlockState state, LevelReader level, BlockPos pos, @org.jspecify.annotations.Nullable Entity entity) {
+        BlockState half = MixedSlabs.placedHalf();
+        if (half != null) {
+            return half.getSoundsKey(level, pos, entity);
+        } else if (entity instanceof Player player && !pos.equals(player.getOnPosLegacy())) {
+            half = targetedHalf(state, level, pos, player);
+        } else if (entity != null) {
+            half = under(state, level, pos, entity.position());
+        } else {
+            half = MixedSlabs.half(level, pos, true);
+        }
+
+        return half == null ? super.getSounds(state, level, pos, entity) : half.getSoundsKey(level, pos, entity);
+    }
+    *///?}
 
     @Override
     public MapColor getMapColor(BlockState state, BlockGetter level, BlockPos pos, MapColor defaultColor) {
@@ -94,6 +115,7 @@ public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
         return Math.max(entity.getFirst().getExplosionResistance(level, pos, explosion), entity.getSecond().getExplosionResistance(level, pos, explosion));
     }
 
+    //? if <26.4 {
     @Override
     public int getFlammability(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         MixedSlabBlockEntity entity = MixedSlabs.entity(level, pos);
@@ -107,6 +129,7 @@ public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
         if (entity == null) return 0;
         return Math.max(entity.getFirst().getFireSpreadSpeed(level, pos, direction), entity.getSecond().getFireSpreadSpeed(level, pos, direction));
     }
+    //?}
 
     @Override
     @Nullable

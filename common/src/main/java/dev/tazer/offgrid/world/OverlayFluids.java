@@ -41,6 +41,7 @@ public class OverlayFluids {
     }
 
     public static boolean holds(BlockState state, FluidState fluid) {
+        //~ if >=26.4 'isSame'->'equals'
         return fluid.isEmpty() || state.getFluidState().getType().isSame(fluid.getType());
     }
 
@@ -48,7 +49,9 @@ public class OverlayFluids {
         BlockState state = overlay.getState();
         if (holds(state, fluid)) return;
         OverlayContext.run(level, host, overlay, () -> {
-            //? if >=1.20.2 {
+            //? if >=26.4 {
+            /*boolean contains = state.getBlock() instanceof LiquidBlockContainer container && container.canPlaceLiquid(null, level, host, state, fluid);
+            *///?} else if >=1.20.2 {
             boolean contains = state.getBlock() instanceof LiquidBlockContainer container && container.canPlaceLiquid(null, level, host, state, fluid.getType());
             //?} else {
             /*boolean contains = state.getBlock() instanceof LiquidBlockContainer container && container.canPlaceLiquid(level, host, state, fluid.getType());
