@@ -5,7 +5,9 @@ import dev.tazer.offgrid.platform.Services;
 import dev.tazer.offgrid.world.AssembledCell;
 import dev.tazer.offgrid.world.OffgridChunk;
 import dev.tazer.offgrid.world.OffgridIndex;
+import dev.tazer.offgrid.world.StructureTemplateHolder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
@@ -17,6 +19,7 @@ import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.ChunkAccess;
 //? if >=1.20.5 {
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -37,13 +40,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Mixin(StructureTemplate.class)
-public abstract class StructureTemplateMixin {
+public abstract class StructureTemplateMixin implements StructureTemplateHolder {
 
     @Unique
     private static final String offgrid$CELLS = "offgrid:cells";
 
     @Unique
     private final List<AssembledCell> offgrid$cells = new ArrayList<>();
+
+    @Override
+    public void offgrid$clearCells() {
+        offgrid$cells.clear();
+    }
+
+    @Override
+    public void offgrid$addCell(AssembledCell cells) {
+        offgrid$cells.add(cells);
+    }
 
     @Inject(method = "fillFromWorld", at = @At("TAIL"))
     private void offgrid$captureCells(CallbackInfo ci, @Local(argsOnly = true) Level level, @Local(argsOnly = true, ordinal = 0) BlockPos origin, @Local(argsOnly = true) Vec3i size) {
@@ -70,6 +83,19 @@ public abstract class StructureTemplateMixin {
         cir.getReturnValue().put(offgrid$CELLS, cells);
     }
 
+    //? if >=26.4 {
+    /*@Inject(method = "load", at = @At("TAIL"))
+    private static void offgrid$loadCells(HolderGetter<Block> blockLookup, CompoundTag tag, CallbackInfoReturnable<StructureTemplate> cir, @Local StructureTemplate structureTemplate) {
+        StructureTemplateHolder holder = (StructureTemplateHolder) structureTemplate;
+        holder.offgrid$clearCells();
+
+        if (!(tag.get(offgrid$CELLS) instanceof ListTag cells)) return;
+
+        for (Tag cell : cells) {
+            AssembledCell.CODEC.parse(NbtOps.INSTANCE, cell).result().ifPresent(holder::offgrid$addCell);
+        }
+    }
+    *///?} else {
     @Inject(method = "load", at = @At("TAIL"))
     private void offgrid$loadCells(CallbackInfo ci, @Local(argsOnly = true) CompoundTag tag) {
         this.offgrid$cells.clear();
@@ -80,6 +106,7 @@ public abstract class StructureTemplateMixin {
             AssembledCell.CODEC.parse(NbtOps.INSTANCE, cell).result().ifPresent(this.offgrid$cells::add);
         }
     }
+    //?}
 
     @Unique
     private static AssembledCell offgrid$process(ServerLevelAccessor accessor, BlockPos offset, BlockPos pivot, StructurePlaceSettings settings, AssembledCell cell) {

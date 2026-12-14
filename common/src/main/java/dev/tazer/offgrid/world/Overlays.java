@@ -243,7 +243,10 @@ public class Overlays {
             }
 
             BlockEntity blockEntity = overlay.getBlockEntity();
-            List<ItemStack> stacks = OverlayContext.call(level, host, overlay, () -> Block.getDrops(state, level, host, blockEntity));
+            List<ItemStack> stacks = OverlayContext.call(level, host, overlay, () -> Block.getDrops(state, level, host, blockEntity
+            //? if >=26.4
+            //,null, ItemStack.EMPTY
+            ));
             remove(level, host, overlay, true);
 
             for (ItemStack stack : stacks) {

@@ -1,5 +1,8 @@
 package dev.tazer.offgrid.client;
 
+//? if >=26.4 {
+/*import com.mojang.blaze3d.vertex.SectionBufferBuilder;
+*///?}
 import dev.tazer.offgrid.world.BlockEntities;
 import dev.tazer.offgrid.world.Blocklogging;
 import dev.tazer.offgrid.world.Cell;
@@ -101,14 +104,24 @@ public class OverlayGeometry {
     }
 
     //? if >=26 {
-    /*public static void render(BlockAndTintGetter region, BlockPos origin, Function<ChunkSectionLayer, VertexConsumer> buffers) {
+
+    /*//? if >=26.4 {
+    /^public static void render(BlockAndTintGetter region, BlockPos origin, Function<ChunkSectionLayer, SectionBufferBuilder> buffers) {
         render(region, origin, collect(region, origin), buffers);
     }
-
+    public static void render(BlockAndTintGetter region, BlockPos origin, List<Entry> entries, Function<ChunkSectionLayer, SectionBufferBuilder> buffers) {
+        OverlayShaderTags tags = OverlayShaderTags.create();
+        render(region, origin, entries, output(buffers, tags), tags);
+    }
+    ^///?} else {
     public static void render(BlockAndTintGetter region, BlockPos origin, List<Entry> entries, Function<ChunkSectionLayer, VertexConsumer> buffers) {
         OverlayShaderTags tags = OverlayShaderTags.create();
         render(region, origin, entries, output(buffers, tags), tags);
     }
+        public static void render(BlockAndTintGetter region, BlockPos origin, Function<ChunkSectionLayer, VertexConsumer> buffers) {
+        render(region, origin, collect(region, origin), buffers);
+    }
+    //?}
 
     private static void render(BlockAndTintGetter region, BlockPos origin, List<Entry> entries, BlockQuadOutput output, OverlayShaderTags tags) {
         if (entries.isEmpty()) return;
@@ -125,9 +138,16 @@ public class OverlayGeometry {
         });
     }
 
+    //? if >=26.4 {
+    /^private static BlockQuadOutput output(Function<ChunkSectionLayer, SectionBufferBuilder> buffers, OverlayShaderTags tags) {
+        return (x, y, z, quad, instance) -> buffers.apply(quad.materialInfo().layer()).addQuad(x, y, z, quad, instance);
+    }
+    ^///?} else {
     private static BlockQuadOutput output(Function<ChunkSectionLayer, VertexConsumer> buffers, OverlayShaderTags tags) {
         return (x, y, z, quad, instance) -> tags.tag(buffers.apply(quad.materialInfo().layer())).putBlockBakedQuad(x, y, z, quad, instance);
     }
+    //?}
+
     *///?} else {
     public static void render(BlockAndTintGetter region, BlockPos origin, Function<RenderType, VertexConsumer> buffers) {
         List<Entry> entries = collect(region, origin);

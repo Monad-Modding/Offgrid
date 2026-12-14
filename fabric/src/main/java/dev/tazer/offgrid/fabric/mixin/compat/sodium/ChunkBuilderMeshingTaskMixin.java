@@ -3,6 +3,9 @@
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+//? if >=26.4 {
+/^import com.mojang.blaze3d.vertex.SectionBufferBuilder;
+^///?}
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.tazer.offgrid.client.OverlayGeometry;
 import dev.tazer.offgrid.platform.condition.IfModPresent;
@@ -23,11 +26,20 @@ import java.util.function.Function;
 @Mixin(ChunkBuilderMeshingTask.class)
 public abstract class ChunkBuilderMeshingTaskMixin {
 
+    //? if >=26.4 {
+    /^@WrapOperation(method = "execute(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/ChunkBuildContext;Lnet/caffeinemc/mods/sodium/client/util/task/CancellationToken;)Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/ChunkBuildOutput;", at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/services/PlatformLevelRenderHooks;runChunkMeshAppenders(Ljava/util/List;Ljava/util/function/Function;Lnet/caffeinemc/mods/sodium/client/world/LevelSlice;Lnet/minecraft/core/BlockPos;)V"))
+    private void offgrid$meshOverlays(PlatformLevelRenderHooks hooks, List<?> renderers, Function<ChunkSectionLayer, SectionBufferBuilder> buffers, LevelSlice slice, BlockPos origin, Operation<Void> original) {
+        original.call(hooks, renderers, buffers, slice, origin);
+        OverlayGeometry.render(slice, origin, buffers);
+    }
+    ^///?} else {
+
     @WrapOperation(method = "execute(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/ChunkBuildContext;Lnet/caffeinemc/mods/sodium/client/util/task/CancellationToken;)Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/ChunkBuildOutput;", at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/sodium/client/services/PlatformLevelRenderHooks;runChunkMeshAppenders(Ljava/util/List;Ljava/util/function/Function;Lnet/caffeinemc/mods/sodium/client/world/LevelSlice;Lnet/minecraft/core/BlockPos;)V"))
     private void offgrid$meshOverlays(PlatformLevelRenderHooks hooks, List<?> renderers, Function<ChunkSectionLayer, VertexConsumer> buffers, LevelSlice slice, BlockPos origin, Operation<Void> original) {
         original.call(hooks, renderers, buffers, slice, origin);
         OverlayGeometry.render(slice, origin, buffers);
     }
+    //?}
 }
 *///?} else if >=1.21 {
 package dev.tazer.offgrid.fabric.mixin.compat.sodium;

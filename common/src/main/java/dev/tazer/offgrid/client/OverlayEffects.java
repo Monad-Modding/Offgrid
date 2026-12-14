@@ -50,8 +50,15 @@ public class OverlayEffects {
 
         if (!sound) return;
         Vec3 centre = OverlayShapes.centre(level, host, overlay);
+        //? if >=26.4 {
+		/*BlockSoundSet type = state.getSounds(level);
+        type.breakSound().ifPresent(soundEventHolder -> {
+            level.playLocalSound(centre.x, centre.y, centre.z, soundEventHolder.value(), SoundSource.BLOCKS, (type.volume() + 1) / 2, type.pitch() * 0.8f, false);
+        });
+        *///?} else {
         SoundType type = state.getSoundType();
         level.playLocalSound(centre.x, centre.y, centre.z, type.getBreakSound(), SoundSource.BLOCKS, (type.getVolume() + 1) / 2, type.getPitch() * 0.8f, false);
+        //?}
     }
 
     public static void hit(Level level, BlockPos host, Overlay overlay, Direction face) {

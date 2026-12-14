@@ -3,6 +3,7 @@ package dev.tazer.offgrid.slab;
 import dev.tazer.offgrid.registry.OffgridBlocks;
 import dev.tazer.offgrid.world.BlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -17,13 +18,11 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 *///?} else if >=1.20.5 {
-import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.NbtUtils;
 //?} else {
-/*import net.minecraft.core.HolderGetter;
-import net.minecraft.core.registries.BuiltInRegistries;
+/*import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtUtils;
 *///?}
 
@@ -317,7 +316,12 @@ public class MixedSlabBlockEntity extends BlockEntity {
         }
     }
 
-    //? if >=1.20.5 {
+    //? if >=26.4 {
+    /*@Override
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        return this.saveCustomOnly(registries);
+    }
+    *///?} else if >=1.20.5 {
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return this.saveCustomOnly(registries);

@@ -1,6 +1,9 @@
 package dev.tazer.offgrid.mixin.client;
 
 import dev.tazer.offgrid.client.OffgridClient;
+//? if >=26.4 {
+/*import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
+*///?}
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import java.util.List;
@@ -26,7 +29,14 @@ import org.spongepowered.asm.mixin.Shadow;
 //?}
 public abstract class DebugInfoMixin {
 
-    //? if >=26 {
+    //? if >=26.4 {
+    /*@Inject(method = "extractInfo", at = @At("RETURN"))
+    private void offgrid$offgridInfo(DebugScreenDisplayer displayer, List<String> result, Level level, BlockPos pos, CallbackInfo ci) {
+        if ((Object) this instanceof DebugEntryLookingAt.BlockStateInfo) {
+            result.addAll(OffgridClient.debugLines(level, pos));
+        }
+    }
+    *///?} else if >=26 {
     /*@Inject(method = "extractInfo", at = @At("RETURN"))
     private void offgrid$offgridInfo(List<String> lines, Level level, BlockPos pos, CallbackInfo ci) {
         if ((Object) this instanceof DebugEntryLookingAt.BlockStateInfo) {

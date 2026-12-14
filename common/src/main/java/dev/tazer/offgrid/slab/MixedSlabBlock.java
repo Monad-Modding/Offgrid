@@ -8,6 +8,7 @@ import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
@@ -85,11 +86,19 @@ public class MixedSlabBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
+    //? if >=26.4 {
+    /*@Override
+    protected Optional<ResourceKey<BlockSoundSet>> getSounds(BlockState state) {
+        BlockState placed = MixedSlabs.placedHalf();
+        return placed == null ? super.getSounds(state) : placed.getSounds();
+    }
+    *///?} else {
     @Override
     public SoundType getSoundType(BlockState state) {
         BlockState placed = MixedSlabs.placedHalf();
         return placed == null ? super.getSoundType(state) : placed.getSoundType();
     }
+    //?}
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
