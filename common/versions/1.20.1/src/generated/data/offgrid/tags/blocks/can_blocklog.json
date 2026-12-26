@@ -13,8 +13,14 @@
       "id": "#forge:fences",
       "required": false
     },
-    "#minecraft:fences",
-    "#minecraft:walls",
+    {
+      "id": "#minecraft:fences",
+      "required": false
+    },
+    {
+      "id": "#minecraft:walls",
+      "required": false
+    },
     "minecraft:chain",
     "minecraft:iron_bars",
     {
@@ -107,6 +113,18 @@
     },
     {
       "id": "createdeco:industrial_iron_bars_overlay",
+      "required": false
+    },
+    {
+      "id": "#c:chimneys",
+      "required": false
+    },
+    {
+      "id": "brewinandchewin:trellis",
+      "required": false
+    },
+    {
+      "id": "brewinandchewin:trellis_grape",
       "required": false
     },
     {

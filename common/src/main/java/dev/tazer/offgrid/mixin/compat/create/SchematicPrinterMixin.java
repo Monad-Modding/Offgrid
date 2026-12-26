@@ -107,7 +107,7 @@ public abstract class SchematicPrinterMixin implements OverlayPrinter {
         }
     }
 
-    @Inject(method = "shouldPlaceCurrent", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "shouldPlaceCurrent*", at = @At("HEAD"), cancellable = true, remap = false)
     private void offgrid$shouldPrintOverlay(CallbackInfoReturnable<Boolean> cir, @Local(argsOnly = true) Level world) {
         this.offgrid$world = world;
         PrintedOverlay overlay = this.offgrid$current();

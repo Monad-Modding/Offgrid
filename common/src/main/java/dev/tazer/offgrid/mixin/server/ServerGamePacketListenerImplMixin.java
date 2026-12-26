@@ -1,7 +1,10 @@
 package dev.tazer.offgrid.mixin.server;
 
-import dev.tazer.offgrid.world.Cells;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.tazer.offgrid.world.Interactions;
+import dev.tazer.offgrid.world.OffgridLevel;
+import dev.tazer.offgrid.world.Offsets;
 import dev.tazer.offgrid.world.OverlayFocus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
@@ -10,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.FilteredText;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -46,6 +50,12 @@ public abstract class ServerGamePacketListenerImplMixin {
         }
     }
 
+    @ModifyExpressionValue(method = "handleUseItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;atCenterOf(Lnet/minecraft/core/Vec3i;)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 offgrid$centreMovedBlock(Vec3 centre, @Local BlockPos pos) {
+        Vec3 offset = Offsets.at(this.player.serverLevel(), pos);
+        return offset == null ? centre : centre.add(offset);
+    }
+
     @Inject(method = "handleUseItemOn", at = @At("RETURN"))
     private void offgrid$resyncUsedCells(ServerboundUseItemOnPacket packet, CallbackInfo ci) {
         //? if >=26.3 {
@@ -54,7 +64,7 @@ public abstract class ServerGamePacketListenerImplMixin {
         BlockHitResult hit = packet.getHitResult();
         //?}
         BlockPos pos = hit.getBlockPos();
-        Cells.sendTo(this.player, this.player.serverLevel(), pos);
-        Cells.sendTo(this.player, this.player.serverLevel(), pos.relative(hit.getDirection()));
+        OffgridLevel.of(this.player.serverLevel()).sendCell(this.player, pos);
+        OffgridLevel.of(this.player.serverLevel()).sendCell(this.player, pos.relative(hit.getDirection()));
     }
 }

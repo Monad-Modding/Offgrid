@@ -4,7 +4,7 @@ package dev.tazer.offgrid.mixin.compat.lithium;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.tazer.offgrid.platform.condition.IfModPresent;
-import dev.tazer.offgrid.world.OffgridIndex;
+import dev.tazer.offgrid.world.OffgridLevel;
 import net.caffeinemc.mods.lithium.common.entity.movement.ChunkAwareBlockCollisionSweeper;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import org.spongepowered.asm.mixin.Mixin;
@@ -32,13 +32,13 @@ public abstract class ChunkAwareBlockCollisionSweeperMixin {
 
     @ModifyReturnValue(method = "hasChunkSectionOversizedBlocks", at = @At("RETURN"))
     private static boolean offgrid$offgridSections(boolean original, @Local(argsOnly = true) ChunkAccess chunk, @Local(argsOnly = true) int chunkY) {
-        return original || OffgridIndex.hasCellsInSection(chunk, chunkY);
+        return original || OffgridLevel.hasCellsInSection(chunk, chunkY);
     }
 
     //? if <26 {
     @WrapOperation(method = "computeNext", at = @At(value = "INVOKE", target = "Lnet/caffeinemc/mods/lithium/common/entity/movement/ChunkAwareBlockCollisionSweeper;canInteractWithBlock(Lnet/minecraft/world/level/block/state/BlockState;I)Z"))
     private boolean offgrid$offgridNeighbours(BlockState state, int edgesHit, Operation<Boolean> original, @Local(name = "x") int x, @Local(name = "y") int y, @Local(name = "z") int z) {
-        return original.call(state, edgesHit) || OffgridIndex.hasCell(this.world, x, y, z);
+        return original.call(state, edgesHit) || OffgridLevel.hasCell(this.world, x, y, z);
     }
     //?}
 }

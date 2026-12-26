@@ -8,7 +8,7 @@ import dev.tazer.offgrid.network.OffgridNetwork;
 import dev.tazer.offgrid.network.PacketType;
 import dev.tazer.offgrid.registry.OffgridBlocks;
 import dev.tazer.offgrid.slab.MixedSlabs;
-import dev.tazer.offgrid.world.Covers;
+import dev.tazer.offgrid.world.Detection;
 import dev.tazer.offgrid.world.OffgridChunk;
 import dev.tazer.offgrid.world.OffgridEvents;
 import net.minecraft.core.registries.Registries;
@@ -21,6 +21,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -32,20 +33,23 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.registries.RegisterEvent;
 //? if <26 {
+import dev.tazer.offgrid.compat.create.MixedSlabPrinting;
+import dev.tazer.offgrid.compat.quark.QuarkVerticalSlabs;
 import dev.tazer.offgrid.neoforge.compat.moonlight.MoonlightPlacements;
-import dev.tazer.offgrid.neoforge.compat.quark.QuarkVerticalSlabs;
 import dev.tazer.offgrid.world.Placement;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 //?}
 //? if <26.2 {
-import dev.tazer.offgrid.neoforge.compat.additionalplacements.AdditionalPlacementsSlabs;
-import dev.tazer.offgrid.neoforge.compat.snowrealmagic.SnowRealMagicCover;
+import dev.tazer.offgrid.compat.additionalplacements.AdditionalPlacementsSlabs;
+import dev.tazer.offgrid.compat.snowrealmagic.SnowRealMagicCover;
+import dev.tazer.offgrid.world.Covers;
 //?}
 
 @Mod(Offgrid.MOD_ID)
 public class OffgridNeoForge {
 
     private static final String PROTOCOL = "1";
-    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, Offgrid.MOD_ID);
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, Offgrid.MOD_ID);
 
     //? if >=26 {
     /*public static final DeferredHolder<AttachmentType<?>, AttachmentType<OffgridChunk>> CHUNK = ATTACHMENTS.register("chunk", () -> AttachmentType.builder(OffgridChunk::new).serialize(OffgridChunk.MAP_CODEC, data -> !data.isEmpty()).build());
@@ -63,6 +67,9 @@ public class OffgridNeoForge {
         }
         if (Integrations.isLoaded(Integrations.MOONLIGHT)) {
             Placement.addStateFallback(MoonlightPlacements::placementState);
+        }
+        if (Integrations.isLoaded(Integrations.CREATE)) {
+            modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(MixedSlabPrinting::register));
         }
         //?}
         //? if <26.2 {
@@ -83,6 +90,7 @@ public class OffgridNeoForge {
         NeoForge.EVENT_BUS.addListener(OffgridNeoForge::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(OffgridNeoForge::onLogout);
         NeoForge.EVENT_BUS.addListener(OffgridNeoForge::onCommands);
+        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> Detection.forget());
     }
 
     private static void onPayloads(RegisterPayloadHandlersEvent event) {

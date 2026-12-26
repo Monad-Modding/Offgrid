@@ -18,6 +18,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.spongepowered.asm.mixin.Shadow;
 //?}
+//? if >=26.4 {
+/*import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
+*///?}
 
 //? if >=26 {
 /*@Mixin(DebugEntryLookingAt.DebugEntryLookingAtState.class)
@@ -28,7 +31,11 @@ public abstract class DebugInfoMixin {
 
     //? if >=26 {
     /*@Inject(method = "extractInfo", at = @At("RETURN"))
+    //? if >=26.4 {
+    /^private void offgrid$offgridInfo(DebugScreenDisplayer displayer, List<String> lines, Level level, BlockPos pos, CallbackInfo ci) {
+    ^///?} else {
     private void offgrid$offgridInfo(List<String> lines, Level level, BlockPos pos, CallbackInfo ci) {
+    //?}
         if ((Object) this instanceof DebugEntryLookingAt.BlockStateInfo) {
             lines.addAll(OffgridClient.debugLines(level, pos));
         }

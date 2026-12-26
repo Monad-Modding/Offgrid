@@ -1,0 +1,132 @@
+{
+  "values": [
+    {
+      "id": "#c:glass_panes",
+      "required": false
+    },
+    {
+      "id": "#c:chains",
+      "required": false
+    },
+    {
+      "id": "#c:fences",
+      "required": false
+    },
+    {
+      "id": "#minecraft:fences",
+      "required": false
+    },
+    {
+      "id": "#minecraft:walls",
+      "required": false
+    },
+    {
+      "id": "#c:bars",
+      "required": false
+    },
+    {
+      "id": "#minecraft:bars",
+      "required": false
+    },
+    {
+      "id": "#minecraft:chains",
+      "required": false
+    },
+    {
+      "id": "phantasm:crystal_glass_pane",
+      "required": false
+    },
+    {
+      "id": "phantasm:void_crystal_glass_pane",
+      "required": false
+    },
+    {
+      "id": "netherdungeons:gold_chain",
+      "required": false
+    },
+    {
+      "id": "createdeco:iron_bars_overlay",
+      "required": false
+    },
+    {
+      "id": "galosphere:palladium_lattice",
+      "required": false
+    },
+    {
+      "id": "create:andesite_bars",
+      "required": false
+    },
+    {
+      "id": "create:copper_bars",
+      "required": false
+    },
+    {
+      "id": "create:brass_bars",
+      "required": false
+    },
+    {
+      "id": "create:zinc_bars",
+      "required": false
+    },
+    {
+      "id": "create:industrial_iron_bars",
+      "required": false
+    },
+    {
+      "id": "createdeco:andesite_bars",
+      "required": false
+    },
+    {
+      "id": "createdeco:copper_bars",
+      "required": false
+    },
+    {
+      "id": "createdeco:brass_bars",
+      "required": false
+    },
+    {
+      "id": "createdeco:zinc_bars",
+      "required": false
+    },
+    {
+      "id": "createdeco:industrial_iron_bars",
+      "required": false
+    },
+    {
+      "id": "createdeco:andesite_bars_overlay",
+      "required": false
+    },
+    {
+      "id": "createdeco:copper_bars_overlay",
+      "required": false
+    },
+    {
+      "id": "createdeco:brass_bars_overlay",
+      "required": false
+    },
+    {
+      "id": "createdeco:zinc_bars_overlay",
+      "required": false
+    },
+    {
+      "id": "createdeco:industrial_iron_bars_overlay",
+      "required": false
+    },
+    {
+      "id": "#c:chimneys",
+      "required": false
+    },
+    {
+      "id": "brewinandchewin:trellis",
+      "required": false
+    },
+    {
+      "id": "brewinandchewin:trellis_grape",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:rope",
+      "required": false
+    }
+  ]
+}

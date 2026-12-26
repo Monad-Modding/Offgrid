@@ -8,10 +8,11 @@ public record UseOverlay(int id, InteractionHand hand, BlockHitResult hit, int s
 
     public static UseOverlay read(FriendlyByteBuf buf) {
         int id = buf.readVarInt();
-        InteractionHand hand = buf.readEnum(InteractionHand.class);
         //? if >=26.3 {
-        /*BlockHitResult hit = BlockHitResult.STREAM_CODEC.decode(buf);
+        /*InteractionHand hand = InteractionHand.STREAM_CODEC.decode(buf);
+        BlockHitResult hit = BlockHitResult.STREAM_CODEC.decode(buf);
         *///?} else {
+        InteractionHand hand = buf.readEnum(InteractionHand.class);
         BlockHitResult hit = buf.readBlockHitResult();
         //?}
         return new UseOverlay(id, hand, hit, buf.readVarInt());
@@ -19,10 +20,11 @@ public record UseOverlay(int id, InteractionHand hand, BlockHitResult hit, int s
 
     public static void write(FriendlyByteBuf buf, UseOverlay packet) {
         buf.writeVarInt(packet.id);
-        buf.writeEnum(packet.hand);
         //? if >=26.3 {
-        /*BlockHitResult.STREAM_CODEC.encode(buf, packet.hit);
+        /*InteractionHand.STREAM_CODEC.encode(buf, packet.hand);
+        BlockHitResult.STREAM_CODEC.encode(buf, packet.hit);
         *///?} else {
+        buf.writeEnum(packet.hand);
         buf.writeBlockHitResult(packet.hit);
         //?}
         buf.writeVarInt(packet.sequence);

@@ -3,16 +3,19 @@ package dev.tazer.offgrid.world;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 public class Signals {
 
     public static int adjust(BlockState self, BlockGetter getter, BlockPos pos, Direction direction, boolean direct, int original) {
         if (!(getter instanceof Level level)) return original;
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index == null || index.isEmpty() || OverlayContext.isActiveAt(level, pos)) return original;
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (offgrid.isEmpty() || OverlayContext.isActiveAt(level, pos)) return original;
         LongOpenHashSet queries = Scope.current().getSignalQueries(direct);
         long key = pos.asLong();
         if (!queries.add(key)) return original;
@@ -24,7 +27,7 @@ public class Signals {
                 result = 0;
             }
 
-            Cell cell = index.getCell(pos);
+            Cell cell = offgrid.getCell(pos);
             if (cell != null) {
                 for (Overlay overlay : cell.overlays()) {
                     BlockState state = overlay.getState();
@@ -47,8 +50,23 @@ public class Signals {
         }
     }
 
+    public static void refresh(ServerLevel level, BlockPos pos) {
+        //? if >=1.21.2 {
+        /*level.neighborChanged(pos, Blocks.AIR, null);
+        *///?} else {
+        level.neighborChanged(pos, Blocks.AIR, pos);
+        //?}
+    }
+
+    public static void updateRelocated(ServerLevel level, BlockPos pos, BlockState state, Vec3 offset) {
+        if (!state.isSignalSource() || !Offsets.movedIntoSupport(state, offset)) return;
+        Direction support = Support.direction(state);
+        level.updateNeighborsAt(pos.relative(support), state.getBlock());
+        level.updateNeighborsAt(pos.relative(support, 2), state.getBlock());
+    }
+
     public static boolean hasSource(Level level, BlockPos pos) {
-        for (Overlay overlay : Cells.overlays(level, pos)) {
+        for (Overlay overlay : OffgridLevel.of(level).getOverlays(pos)) {
             if (overlay.getState().isSignalSource()) return true;
         }
 
@@ -58,7 +76,7 @@ public class Signals {
     public static int analogOutput(Level level, BlockPos pos) {
         int best = 0;
 
-        for (Overlay overlay : Cells.overlays(level, pos)) {
+        for (Overlay overlay : OffgridLevel.of(level).getOverlays(pos)) {
             BlockState state = overlay.getState();
             if (!state.hasAnalogOutputSignal()) {
                 continue;

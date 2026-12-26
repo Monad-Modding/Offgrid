@@ -20,11 +20,11 @@ public class OffgridEvents {
     }
 
     public static void onChunkLoad(Level level, LevelChunk chunk) {
-        Cells.track(level, chunk);
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        offgrid.track(chunk);
 
         if (!(level instanceof ServerLevel serverLevel)) return;
-        OffgridIndex index = OffgridIndex.of(level);
-        OffgridChunk data = index == null ? null : index.getChunk(chunk.getPos().toLong());
+        OffgridChunk data = offgrid.getChunk(chunk.getPos().toLong());
         if (data == null) return;
         OverlayTicker.restore(serverLevel, data);
 
@@ -42,14 +42,11 @@ public class OffgridEvents {
     }
 
     public static void onChunkUnload(Level level, LevelChunk chunk) {
-        Cells.untrack(level, chunk);
+        OffgridLevel.of(level).untrack(chunk);
     }
 
     public static void onLevelUnload(Level level) {
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index != null) {
-            index.clear();
-        }
+        OffgridLevel.of(level).clear();
     }
 
     public static void onPlayerLogout(ServerPlayer player) {
@@ -57,6 +54,6 @@ public class OffgridEvents {
     }
 
     public static void onChunkSent(ServerPlayer player, ServerLevel level, LevelChunk chunk) {
-        Cells.sendChunk(player, level, chunk);
+        OffgridLevel.of(level).sendChunk(player, chunk);
     }
 }

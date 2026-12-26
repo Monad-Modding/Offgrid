@@ -25,8 +25,8 @@ public abstract class BlockItemSlabMixin {
 
     @Inject(method = "placeBlock", at = @At("HEAD"), cancellable = true)
     private void offgrid$placeMixedSlab(BlockPlaceContext context, BlockState state, CallbackInfoReturnable<Boolean> cir) {
-        if (MixedSlabs.tryPlace(context, state)) {
-            cir.setReturnValue(true);
+        if (MixedSlabs.mixes(context, state)) {
+            cir.setReturnValue(MixedSlabs.placeHalf(context, state));
         }
     }
 }

@@ -1,6 +1,6 @@
 package dev.tazer.offgrid.client;
 
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.OverlayHitResult;
 import dev.tazer.offgrid.world.OverlayShapes;
@@ -24,7 +24,7 @@ public class OverlayOutline {
         if (Minecraft.getInstance().hitResult instanceof OverlayHitResult hit) {
             if (!hit.getBlockPos().equals(pos)) return null;
             if (!(level instanceof Level real)) return null;
-            return Cells.find(real, pos, hit.getOverlayId());
+            return OffgridLevel.of(real).getOverlay(pos, hit.getOverlayId());
         }
 
         return null;

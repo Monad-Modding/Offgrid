@@ -1,4 +1,3 @@
-//? if <26.3 {
 package dev.tazer.offgrid.mixin.compat.resourcefullib;
 
 import com.teamresourceful.resourcefullib.client.highlights.HighlightHandler;
@@ -48,7 +47,7 @@ public abstract class HighlightHandlerMixin {
             return;
         }
 
-        Vec3 offset = Offsets.of(level, pos, state);
+        Vec3 offset = Offsets.shift(level, pos, state);
         if (offset == null) return;
         HighlightRenderState highlight = Scope.with(Scope.HIGHLIGHTING, Boolean.TRUE, () -> HighlightHandler.extractState(level, pos, state));
         cir.setReturnValue(highlight == null ? null : offgrid$shifted(highlight, offset));
@@ -82,4 +81,3 @@ public abstract class HighlightHandlerMixin {
     }
     //?}
 }
-//?}

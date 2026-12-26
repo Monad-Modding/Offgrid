@@ -33,11 +33,6 @@ public class ForgeMixedSlabBlock extends MixedSlabBlock {
         super(properties);
     }
 
-    @Nullable
-    private BlockState under(BlockState state, BlockGetter level, BlockPos pos, Vec3 point) {
-        return MixedSlabs.half(level, pos, MixedSlabs.containsSecond(point, pos, state.getValue(AXIS)));
-    }
-
     @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest, FluidState fluid) {
         return breakHalf(level, pos, state, player) || super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
@@ -52,17 +47,7 @@ public class ForgeMixedSlabBlock extends MixedSlabBlock {
 
     @Override
     public SoundType getSoundType(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
-        BlockState half = MixedSlabs.placedHalf();
-        if (half != null) {
-            return half.getSoundType(level, pos, entity);
-        } else if (entity instanceof Player player && !pos.equals(player.getOnPosLegacy())) {
-            half = targetedHalf(state, level, pos, player);
-        } else if (entity != null) {
-            half = under(state, level, pos, entity.position());
-        } else {
-            half = MixedSlabs.half(level, pos, true);
-        }
-
+        BlockState half = heardHalf(state, level, pos, entity);
         return half == null ? super.getSoundType(state, level, pos, entity) : half.getSoundType(level, pos, entity);
     }
 
@@ -74,7 +59,7 @@ public class ForgeMixedSlabBlock extends MixedSlabBlock {
 
     @Override
     public float getFriction(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
-        BlockState half = entity == null ? MixedSlabs.half(level, pos, true) : under(state, level, pos, entity.position());
+        BlockState half = entity == null ? MixedSlabs.half(level, pos, true) : halfUnder(state, level, pos, entity);
         return half == null ? super.getFriction(state, level, pos, entity) : half.getFriction(level, pos, entity);
     }
 
@@ -129,7 +114,7 @@ public class ForgeMixedSlabBlock extends MixedSlabBlock {
 
     @Override
     public boolean addRunningEffects(BlockState state, Level level, BlockPos pos, Entity entity) {
-        BlockState half = under(state, level, pos, entity.position());
+        BlockState half = halfUnder(state, level, pos, entity);
         if (half == null) return false;
         Vec3 motion = entity.getDeltaMovement();
         BlockPos at = entity.blockPosition();
@@ -151,7 +136,7 @@ public class ForgeMixedSlabBlock extends MixedSlabBlock {
 
     @Override
     public boolean addLandingEffects(BlockState state, ServerLevel level, BlockPos pos, BlockState stateAgain, LivingEntity entity, int count) {
-        BlockState half = under(state, level, pos, entity.position());
+        BlockState half = halfUnder(state, level, pos, entity);
         if (half == null) return false;
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, half).setPos(pos), entity.getX(), entity.getY(), entity.getZ(), count, 0, 0, 0, 0.15f);
 

@@ -30,34 +30,35 @@ import java.util.PriorityQueue;
 public class OverlayTicker {
 
     public static void tickServer(ServerLevel level) {
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index == null) return;
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        runSyncs(offgrid);
 
-        if (!index.isEmpty()) {
-            tickOverlays(level, index, randomTickSpeed(level));
-            runScheduledTicks(level, index);
+        if (!offgrid.isEmpty()) {
+            tickOverlays(level, offgrid, randomTickSpeed(level));
+            runScheduledTicks(level, offgrid);
         }
 
-        runEvents(level, index);
-        runUncovers(level, index);
-        runPromotions(level, index);
-        runRevalidations(level, index);
-        runUndersides(level, index);
+        runEvents(level, offgrid);
+        runUncovers(level, offgrid);
+        runPromotions(level, offgrid);
+        runRevalidations(level, offgrid);
+        runUndersides(level, offgrid);
+        SurfaceMounts.recheck(level);
         Interactions.tickDestruction(level);
     }
 
     public static void tickClient(Level level) {
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index == null || index.isEmpty()) return;
-        tickOverlays(level, index, 0);
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (offgrid.isEmpty()) return;
+        tickOverlays(level, offgrid, 0);
     }
 
     public static void schedule(ServerLevel level, BlockPos host, Overlay overlay, long trigger) {
-        OffgridChunk data = Cells.data(level, host, false);
-        OffgridIndex index = OffgridIndex.of(level);
-        if (data == null || index == null || !data.schedule(host.asLong(), overlay.getId(), trigger)) return;
-        Cells.markUnsaved(level, host);
-        index.getTasks().getTicks().add(new LevelTasks.PendingTick(trigger, host.asLong(), overlay.getId()));
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        OffgridChunk data = offgrid.getData(host);
+        if (data == null || !data.schedule(host.asLong(), overlay.getId(), trigger)) return;
+        offgrid.markUnsaved(host);
+        offgrid.getTasks().getTicks().add(new LevelTasks.PendingTick(trigger, host.asLong(), overlay.getId()));
     }
 
     public static boolean reroute(LevelTicks<?> ticks, ScheduledTick<?> tick) {
@@ -76,19 +77,15 @@ public class OverlayTicker {
     }
 
     public static void restore(ServerLevel level, OffgridChunk data) {
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index == null) return;
+        OffgridLevel offgrid = OffgridLevel.of(level);
 
         for (OffgridChunk.ScheduledTick tick : data.getTicks()) {
-            index.getTasks().getTicks().add(new LevelTasks.PendingTick(tick.trigger(), tick.pos(), tick.id()));
+            offgrid.getTasks().getTicks().add(new LevelTasks.PendingTick(tick.trigger(), tick.pos(), tick.id()));
         }
     }
 
     public static void queueEvent(ServerLevel level, BlockPos host, Overlay overlay, Block block, int type, int param) {
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index != null) {
-            index.getTasks().getEvents().add(new LevelTasks.PendingEvent(host.immutable(), overlay.getId(), block, type, param));
-        }
+        OffgridLevel.of(level).getTasks().getEvents().add(new LevelTasks.PendingEvent(host.immutable(), overlay.getId(), block, type, param));
     }
 
     private static int randomTickSpeed(ServerLevel level) {
@@ -107,59 +104,32 @@ public class OverlayTicker {
         //?}
     }
 
-    private static void tickOverlays(Level level, OffgridIndex index, int randomSpeed) {
+    private static void tickOverlays(Level level, OffgridLevel offgrid, int randomSpeed) {
         List<Job> jobs = new ArrayList<>();
 
-        for (Long2ObjectMap.Entry<OffgridChunk> chunkEntry : index.getChunks().long2ObjectEntrySet()) {
+        for (Long2ObjectMap.Entry<OffgridChunk> chunkEntry : offgrid.getChunks().long2ObjectEntrySet()) {
+            List<OffgridChunk.TickingOverlay> ticking = chunkEntry.getValue().getTicking();
             long chunkKey = chunkEntry.getLongKey();
-            if (!level.shouldTickBlocksAt(chunkKey)) {
+            if (ticking.isEmpty() || !level.shouldTickBlocksAt(chunkKey)) {
                 continue;
             }
 
             boolean randomChunk = randomSpeed > 0 && level instanceof ServerLevel serverLevel && randomTicksIn(serverLevel, chunkKey);
 
-            for (Long2ObjectMap.Entry<Cell> cellEntry : chunkEntry.getValue().getCells().long2ObjectEntrySet()) {
-                Cell cell = cellEntry.getValue();
-                if (!cell.hasOverlays()) {
-                    continue;
+            for (OffgridChunk.TickingOverlay entry : ticking) {
+                BlockPos host = entry.host();
+                Overlay overlay = entry.overlay();
+                BlockState state = overlay.getState();
+                boolean random = randomChunk && state.isRandomlyTicking() && level.getRandom().nextInt(4096) < randomSpeed && isPlayerNear(level, host);
+                BlockEntityTicker<BlockEntity> ticker = null;
+
+                if (state.hasBlockEntity()) {
+                    overlay.materialize(level, host);
+                    ticker = overlay.getTicker(level);
                 }
 
-                long packed = cellEntry.getLongKey();
-                BlockPos host = null;
-                boolean playerChecked = false;
-                boolean playerNear = false;
-
-                for (Overlay overlay : cell.overlays()) {
-                    BlockState state = overlay.getState();
-                    boolean random = false;
-
-                    if (randomChunk && state.isRandomlyTicking() && level.getRandom().nextInt(4096) < randomSpeed) {
-                        if (!playerChecked) {
-                            playerNear = level.hasNearbyAlivePlayer(BlockPos.getX(packed) + 0.5, SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(BlockPos.getY(packed))) + 8.0, BlockPos.getZ(packed) + 0.5, 128.0);
-                            playerChecked = true;
-                        }
-
-                        random = playerNear;
-                    }
-
-                    BlockEntityTicker<BlockEntity> ticker = null;
-
-                    if (state.hasBlockEntity()) {
-                        if (host == null) {
-                            host = BlockPos.of(packed);
-                        }
-
-                        overlay.materialize(level, host);
-                        ticker = overlay.getTicker(level);
-                    }
-
-                    if (random || ticker != null) {
-                        if (host == null) {
-                            host = BlockPos.of(packed);
-                        }
-
-                        jobs.add(new Job(host, overlay, random, ticker));
-                    }
+                if (random || ticker != null) {
+                    jobs.add(new Job(host, overlay, random, ticker));
                 }
             }
         }
@@ -169,9 +139,14 @@ public class OverlayTicker {
         }
     }
 
+    private static boolean isPlayerNear(Level level, BlockPos host) {
+        return level.hasNearbyAlivePlayer(host.getX() + 0.5, SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(host.getY())) + 8, host.getZ() + 0.5, 128);
+    }
+
     private static void run(Level level, Job job) {
         Overlay overlay = job.overlay();
-        if (!Cells.contains(level, job.host(), overlay)) return;
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (!offgrid.contains(job.host(), overlay)) return;
         OverlayContext.Frame frame = OverlayContext.push(level, job.host(), overlay);
 
         try {
@@ -180,7 +155,7 @@ public class OverlayTicker {
                 job.ticker().tick(level, job.host(), overlay.getState(), blockEntity);
             }
 
-            if (job.random() && level instanceof ServerLevel serverLevel && Cells.contains(level, job.host(), overlay)) {
+            if (job.random() && level instanceof ServerLevel serverLevel && offgrid.contains(job.host(), overlay)) {
                 overlay.getState().randomTick(serverLevel, job.host(), serverLevel.getRandom());
             }
         } catch (RuntimeException e) {
@@ -191,8 +166,8 @@ public class OverlayTicker {
         }
     }
 
-    private static void runScheduledTicks(ServerLevel level, OffgridIndex index) {
-        PriorityQueue<LevelTasks.PendingTick> queue = index.getTasks().getTicks();
+    private static void runScheduledTicks(ServerLevel level, OffgridLevel offgrid) {
+        PriorityQueue<LevelTasks.PendingTick> queue = offgrid.getTasks().getTicks();
         long now = level.getGameTime();
         List<LevelTasks.PendingTick> due = new ArrayList<>();
 
@@ -202,13 +177,13 @@ public class OverlayTicker {
 
         for (LevelTasks.PendingTick tick : due) {
             BlockPos host = BlockPos.of(tick.pos());
-            OffgridChunk data = index.getChunk(ChunkPos.asLong(host.getX() >> 4, host.getZ() >> 4));
+            OffgridChunk data = offgrid.getChunk(ChunkPos.asLong(host.getX() >> 4, host.getZ() >> 4));
             if (data == null || !data.getTicks().contains(new OffgridChunk.ScheduledTick(tick.pos(), tick.id(), tick.trigger()))) {
                 continue;
             }
 
             data.unschedule(tick.pos(), tick.id());
-            Overlay overlay = Cells.find(level, host, tick.id());
+            Overlay overlay = offgrid.getOverlay(host, tick.id());
             if (overlay == null) {
                 continue;
             }
@@ -217,24 +192,24 @@ public class OverlayTicker {
         }
     }
 
-    private static void runEvents(ServerLevel level, OffgridIndex index) {
+    private static void runEvents(ServerLevel level, OffgridLevel offgrid) {
         int budget = 4096;
-        while (!index.getTasks().getEvents().isEmpty() && budget-- > 0) {
-            LevelTasks.PendingEvent event = index.getTasks().getEvents().poll();
-            Overlay overlay = Cells.find(level, event.host(), event.id());
+        while (!offgrid.getTasks().getEvents().isEmpty() && budget-- > 0) {
+            LevelTasks.PendingEvent event = offgrid.getTasks().getEvents().poll();
+            Overlay overlay = offgrid.getOverlay(event.host(), event.id());
             if (overlay == null || !overlay.getState().is(event.block()) || !level.shouldTickBlocksAt(ChunkPos.asLong(event.host().getX() >> 4, event.host().getZ() >> 4))) {
                 continue;
             }
 
             boolean fired = OverlayContext.call(level, event.host(), overlay, () -> overlay.getState().triggerEvent(level, event.host(), event.type(), event.param()));
             if (fired) {
-                Cells.sendTracking(level, event.host(), OffgridNetwork.EVENT, new OverlayEvent(event.host().asLong(), event.id(), event.type(), event.param()));
+                offgrid.sendTracking(event.host(), OffgridNetwork.EVENT, new OverlayEvent(event.host().asLong(), event.id(), event.type(), event.param()));
             }
         }
     }
 
-    private static void runRevalidations(ServerLevel level, OffgridIndex index) {
-        LongLinkedOpenHashSet revalidations = index.getTasks().getRevalidations();
+    private static void runRevalidations(ServerLevel level, OffgridLevel offgrid) {
+        LongLinkedOpenHashSet revalidations = offgrid.getTasks().getRevalidations();
         if (revalidations.isEmpty()) return;
         long[] pending = revalidations.toLongArray();
         revalidations.clear();
@@ -242,13 +217,26 @@ public class OverlayTicker {
         for (long packed : pending) {
             BlockPos pos = BlockPos.of(packed);
             if (level.hasChunkAt(pos)) {
-                Overlays.revalidateOffset(level, pos);
+                Overlays.recheckAt(level, pos);
             }
         }
     }
 
-    private static void runUndersides(ServerLevel level, OffgridIndex index) {
-        LongLinkedOpenHashSet undersides = index.getTasks().getUndersides();
+    private static void runSyncs(OffgridLevel offgrid) {
+        LongLinkedOpenHashSet syncs = offgrid.getTasks().getSyncs();
+        LongLinkedOpenHashSet due = offgrid.getTasks().getDueSyncs();
+
+        for (long packed : due) {
+            offgrid.sync(BlockPos.of(packed));
+        }
+
+        due.clear();
+        due.addAll(syncs);
+        syncs.clear();
+    }
+
+    private static void runUndersides(ServerLevel level, OffgridLevel offgrid) {
+        LongLinkedOpenHashSet undersides = offgrid.getTasks().getUndersides();
         if (undersides.isEmpty()) return;
         long[] pending = undersides.toLongArray();
         undersides.clear();
@@ -261,8 +249,8 @@ public class OverlayTicker {
         }
     }
 
-    private static void runUncovers(ServerLevel level, OffgridIndex index) {
-        LongLinkedOpenHashSet uncovers = index.getTasks().getUncovers();
+    private static void runUncovers(ServerLevel level, OffgridLevel offgrid) {
+        LongLinkedOpenHashSet uncovers = offgrid.getTasks().getUncovers();
         if (uncovers.isEmpty()) return;
         long[] pending = uncovers.toLongArray();
         uncovers.clear();
@@ -275,15 +263,15 @@ public class OverlayTicker {
         }
     }
 
-    private static void runPromotions(ServerLevel level, OffgridIndex index) {
-        LongLinkedOpenHashSet promotions = index.getTasks().getPromotions();
+    private static void runPromotions(ServerLevel level, OffgridLevel offgrid) {
+        LongLinkedOpenHashSet promotions = offgrid.getTasks().getPromotions();
         if (promotions.isEmpty()) return;
         long[] pending = promotions.toLongArray();
         promotions.clear();
 
         for (long packed : pending) {
             BlockPos pos = BlockPos.of(packed);
-            if (level.hasChunkAt(pos) && Cells.hasOverlays(level, pos)) {
+            if (level.hasChunkAt(pos) && offgrid.hasOverlays(pos)) {
                 Overlays.promote(level, pos);
             }
         }

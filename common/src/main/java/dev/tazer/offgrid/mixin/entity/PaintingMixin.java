@@ -1,8 +1,11 @@
 package dev.tazer.offgrid.mixin.entity;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.tazer.offgrid.world.FlatPaintings;
+import dev.tazer.offgrid.world.SurfaceMounts;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.level.Level;
@@ -18,7 +21,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.world.entity.decoration.Painting;
 //?}
 //? if >=1.21 {
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 //?}
@@ -28,6 +30,11 @@ import net.minecraft.world.level.storage.ValueOutput;
 *///?} else {
 import net.minecraft.nbt.CompoundTag;
 //?}
+//? if <26.4 {
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+//?}
+
+import java.util.Optional;
 
 @Mixin(Painting.class)
 public abstract class PaintingMixin extends HangingEntity {
@@ -36,10 +43,17 @@ public abstract class PaintingMixin extends HangingEntity {
         super(type, level);
     }
 
+    @WrapMethod(method = "create")
+    private static Optional<Painting> offgrid$preferCovered(Level level, BlockPos pos, Direction direction, Operation<Optional<Painting>> original) {
+        return SurfaceMounts.chooseCovered(() -> original.call(level, pos, direction));
+    }
+
+    //? if <26.4 {
     @Inject(method = "recreateFromPacket", at = @At("HEAD"))
     private void offgrid$keepFlatTop(ClientboundAddEntityPacket packet, CallbackInfo ci) {
         this.setYRot(packet.getYRot());
     }
+    //?}
 
     //? if >=1.21 {
     @Inject(method = "calculateBoundingBox", at = @At("HEAD"), cancellable = true)

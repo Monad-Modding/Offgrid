@@ -3,7 +3,7 @@ package dev.tazer.offgrid.mixin.world;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.EffectOffset;
 import dev.tazer.offgrid.world.OverlayContext;
 import dev.tazer.offgrid.world.OverlayFocus;
@@ -54,16 +54,17 @@ public abstract class ServerLevelMixin {
     private void offgrid$syncOverlay(BlockPos pos, BlockState oldState, BlockState newState, int flags, CallbackInfo ci) {
         ServerLevel level = (ServerLevel) (Object) this;
         OverlayContext.Frame frame = OverlayContext.at(level, pos);
+        OffgridLevel offgrid = OffgridLevel.of(level);
         if (frame == null || frame.getOverlay() == null) {
             if (OverlayFocus.isFocused(level, pos) && Scope.get(Scope.FRAME) == null) {
-                Cells.sync(level, pos);
+                offgrid.sync(pos);
             }
 
             return;
         }
 
-        if (Cells.contains(level, frame.getHost(), frame.getOverlay())) {
-            Cells.sync(level, frame.getHost());
+        if (offgrid.contains(frame.getHost(), frame.getOverlay())) {
+            offgrid.sync(frame.getHost());
         }
 
         ci.cancel();

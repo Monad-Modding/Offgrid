@@ -9,11 +9,15 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+//? if >=26.4 {
+/*import net.minecraft.world.level.block.sounds.BlockSoundSet;
+*///?} else {
+import net.minecraft.world.level.block.SoundType;
+//?}
 
 public class OverlayEffects {
 
@@ -50,8 +54,25 @@ public class OverlayEffects {
 
         if (!sound) return;
         Vec3 centre = OverlayShapes.centre(level, host, overlay);
+        //? if >=26.4 {
+        /*BlockSoundSet sounds = state.getSounds(level);
+        sounds.breakSound().ifPresent(broken -> level.playLocalSound(centre.x, centre.y, centre.z, broken.value(), SoundSource.BLOCKS, (sounds.volume() + 1) / 2, sounds.pitch() * 0.8f, false));
+        *///?} else {
         SoundType type = state.getSoundType();
         level.playLocalSound(centre.x, centre.y, centre.z, type.getBreakSound(), SoundSource.BLOCKS, (type.getVolume() + 1) / 2, type.getPitch() * 0.8f, false);
+        //?}
+    }
+
+    public static void tap(Level level, BlockPos host, Overlay overlay) {
+        BlockState state = overlay.getState();
+        Vec3 centre = OverlayShapes.centre(level, host, overlay);
+        //? if >=26.4 {
+        /*BlockSoundSet sounds = state.getSounds(level);
+        sounds.hitSound().ifPresent(tapped -> level.playLocalSound(centre.x, centre.y, centre.z, tapped.value(), SoundSource.BLOCKS, (sounds.volume() + 1) / 8, sounds.pitch() * 0.5f, false));
+        *///?} else {
+        SoundType type = state.getSoundType();
+        level.playLocalSound(centre.x, centre.y, centre.z, type.getHitSound(), SoundSource.BLOCKS, (type.getVolume() + 1) / 8, type.getPitch() * 0.5f, false);
+        //?}
     }
 
     public static void hit(Level level, BlockPos host, Overlay overlay, Direction face) {

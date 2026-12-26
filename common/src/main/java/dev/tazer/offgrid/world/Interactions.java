@@ -48,7 +48,7 @@ public class Interactions {
         BlockHitResult hit = packet.hit();
         BlockPos host = hit.getBlockPos();
         if (!withinReach(player, host)) return;
-        Overlay overlay = Cells.find(level, host, packet.id());
+        Overlay overlay = OffgridLevel.of(level).getOverlay(host, packet.id());
         ItemStack stack = player.getItemInHand(packet.hand());
         if (overlay != null && hits(hit, host, overlay) && stack.isItemEnabled(level.enabledFeatures()) && !level.isOutsideBuildHeight(host) && ((ServerGamePacketListenerImplAccessor) player.connection).offgrid$getAwaitingPositionFromClient() == null && level.mayInteract(player, host)) {
             player.resetLastActionTime();
@@ -84,7 +84,7 @@ public class Interactions {
     public static void breakOverlay(BreakOverlay packet, ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         BlockPos host = BlockPos.of(packet.pos());
-        Overlay overlay = Cells.find(level, host, packet.id());
+        Overlay overlay = OffgridLevel.of(level).getOverlay(host, packet.id());
 
         switch (packet.phase()) {
             case START -> {
@@ -97,6 +97,7 @@ public class Interactions {
                     return;
                 }
 
+                if (OverlayContext.call(level, host, overlay, () -> player.blockActionRestricted(level, host, player.gameMode.getGameModeForPlayer()))) return;
                 clearDestruction(BREAKING.put(player.getUUID(), new BreakSession(level, player.getId(), packet.pos(), packet.id(), level.getGameTime(), -1)));
                 OverlayContext.run(level, host, overlay, () -> overlay.getState().attack(level, host, player));
             }
@@ -125,7 +126,7 @@ public class Interactions {
         /*ServerLevel level = player.serverLevel();
         BlockPos host = BlockPos.of(packet.pos());
         if (!withinReach(player, host)) return;
-        Overlay overlay = Cells.find(level, host, packet.id());
+        Overlay overlay = OffgridLevel.of(level).getOverlay(host, packet.id());
         if (overlay == null) return;
         overlay.materialize(level, host);
         OverlayContext.run(level, host, overlay, () -> player.connection.handlePickItemFromBlock(new ServerboundPickItemFromBlockPacket(host, packet.includeData())));
@@ -152,7 +153,7 @@ public class Interactions {
         if (edit == null || edit.pos() != pos.asLong()) return false;
         SIGN_EDITS.remove(player.getUUID());
         ServerLevel level = player.serverLevel();
-        Overlay overlay = Cells.find(level, pos, edit.id());
+        Overlay overlay = OffgridLevel.of(level).getOverlay(pos, edit.id());
         if (overlay == null) return true;
         BlockEntity blockEntity = overlay.materialize(level, pos);
         if (blockEntity instanceof SignBlockEntity sign) {
@@ -178,7 +179,7 @@ public class Interactions {
 
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(entry.getKey());
             BlockPos host = BlockPos.of(session.pos());
-            Overlay overlay = Cells.find(level, host, session.id());
+            Overlay overlay = OffgridLevel.of(level).getOverlay(host, session.id());
             if (player == null || player.serverLevel() != level || overlay == null) {
                 iterator.remove();
                 clearDestruction(session);
@@ -227,7 +228,7 @@ public class Interactions {
     private static void sendDestruction(ServerLevel level, int breaker, BlockPos host, int id, int stage) {
         OverlayDestruction packet = new OverlayDestruction(breaker, host.asLong(), id, stage);
 
-        for (ServerPlayer viewer : Cells.playersTracking(level, host)) {
+        for (ServerPlayer viewer : OffgridLevel.of(level).getPlayersTracking(host)) {
             if (viewer.getId() == breaker) {
                 continue;
             }
@@ -240,7 +241,7 @@ public class Interactions {
 
     private static void resync(ServerPlayer player, ServerLevel level, BlockPos pos) {
         player.connection.send(new ClientboundBlockUpdatePacket(level, pos));
-        Cells.sendTo(player, level, pos);
+        OffgridLevel.of(level).sendCell(player, pos);
     }
 
     public record BreakSession(ServerLevel level, int breaker, long pos, int id, long startedAt, int stage) {

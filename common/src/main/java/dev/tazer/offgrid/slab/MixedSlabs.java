@@ -12,9 +12,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChangeOverTimeBlock;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -80,13 +80,22 @@ public class MixedSlabs {
         return family.entersEmptyHalf(existing, context);
     }
 
-    public static boolean tryPlace(BlockPlaceContext context, BlockState placing) {
+    @Nullable
+    private static SlabFamily.Halves halves(BlockState existing, BlockState placing) {
+        if (sameMaterial(placing.getBlock(), existing.getBlock())) return null;
+        SlabFamily family = familyOf(existing);
+        return family == null ? null : family.combine(existing, placing);
+    }
+
+    public static boolean mixes(BlockPlaceContext context, BlockState placing) {
+        return halves(context.getLevel().getBlockState(context.getClickedPos()), placing) != null;
+    }
+
+    public static boolean placeHalf(BlockPlaceContext context, BlockState placing) {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
         BlockState existing = level.getBlockState(pos);
-        if (sameMaterial(placing.getBlock(), existing.getBlock())) return false;
-        SlabFamily family = familyOf(existing);
-        SlabFamily.Halves halves = family == null ? null : family.combine(existing, placing);
+        SlabFamily.Halves halves = halves(existing, placing);
         if (halves == null) return false;
         CompoundTag kept = existing.hasBlockEntity() ? BlockEntities.saveAt(level, pos) : null;
 
@@ -148,7 +157,7 @@ public class MixedSlabs {
 
     public static boolean mergesInto(Level level, BlockPos from, BlockState moving, BlockPos to, BlockState fixed, Direction direction) {
         if (merge(moving, fixed, direction) == null) return false;
-        return !OffgridIndex.hasCell(level, from.getX(), from.getY(), from.getZ()) && !OffgridIndex.hasCell(level, to.getX(), to.getY(), to.getZ());
+        return !OffgridLevel.hasCell(level, from.getX(), from.getY(), from.getZ()) && !OffgridLevel.hasCell(level, to.getX(), to.getY(), to.getZ());
     }
 
     @Nullable
@@ -242,6 +251,8 @@ public class MixedSlabs {
     }
 
     public static boolean targetsSecond(Entity viewer, BlockPos pos, Direction.Axis axis) {
+        MinedHalf mined = Scope.get(Scope.MINED_HALF);
+        if (mined != null && mined.pos().equals(pos)) return mined.second();
         Level level = viewer.level();
         Vec3 worldEye = viewer.getEyePosition();
         double reach = viewer instanceof Player player ? Players.reach(player) : 6;
@@ -250,18 +261,16 @@ public class MixedSlabs {
         Optional<Vec3> hit = new AABB(pos).clip(eye, end);
         Vec3 point = hit.orElse(eye);
         double along = axis.choose(point.x - pos.getX(), point.y - pos.getY(), point.z - pos.getZ());
-        if (Math.abs(along - 0.5) < 1.0E-4) return axis.choose(eye.x - pos.getX(), eye.y - pos.getY(), eye.z - pos.getZ()) > 0.5;
+        if (Math.abs(along - 0.5) < Support.EPSILON) return axis.choose(eye.x - pos.getX(), eye.y - pos.getY(), eye.z - pos.getZ()) > 0.5;
         return along > 0.5;
     }
 
-    public static void rotate(Level level, BlockPos pos, Direction.Axis original, Rotation rotation) {
-        if (rotation == Rotation.NONE) return;
+    public static void turn(LevelAccessor level, BlockPos pos, Direction turned, UnaryOperator<BlockState> states) {
         BlockState state = level.getBlockState(pos);
         MixedSlabBlockEntity entity = entity(level, pos);
-        if (entity == null || !(state.getBlock() instanceof MixedSlabBlock)) return;
-        Direction turned = rotation.rotate(Direction.get(Direction.AxisDirection.POSITIVE, original));
-        BlockState first = entity.getFirst().rotate(rotation);
-        BlockState second = entity.getSecond().rotate(rotation);
+        if (entity == null || !entity.isComplete() || !(state.getBlock() instanceof MixedSlabBlock)) return;
+        BlockState first = states.apply(entity.getFirst());
+        BlockState second = states.apply(entity.getSecond());
         boolean swap = turned.getAxisDirection() == Direction.AxisDirection.NEGATIVE;
         BlockState turnedState = state.setValue(MixedSlabBlock.AXIS, turned.getAxis());
         if (turnedState != state) {
@@ -289,6 +298,9 @@ public class MixedSlabs {
     }
 
     public record HalfView(BlockPos pos, BlockState state) {
+    }
+
+    public record MinedHalf(BlockPos pos, boolean second) {
     }
 
     public record Merge(BlockState state, BlockState first, BlockState second, MovingBlockData.Stationary stationary) {

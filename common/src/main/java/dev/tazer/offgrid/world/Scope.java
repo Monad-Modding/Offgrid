@@ -11,6 +11,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -19,19 +21,26 @@ public class Scope {
 
     public static final Slot<OverlayContext.Frame> FRAME = new Slot<>(null);
     public static final Slot<Transaction> TRANSACTION = new Slot<>(null);
+    public static final Slot<Swing> SWING = new Slot<>(null);
     public static final Slot<Vec3> EFFECT_OFFSET = new Slot<>(Vec3.ZERO);
     public static final Slot<Placement.Plan> PLAN = new Slot<>(null);
     public static final Slot<UseOnContext> PLACING = new Slot<>(null);
     public static final Slot<Boolean> MOUNTING = new Slot<>(Boolean.FALSE);
-    public static final Slot<Connections.Viewer> VIEWER = new Slot<>(null);
+    public static final Slot<Boolean> COVERING = new Slot<>(Boolean.FALSE);
     public static final Slot<Boolean> READING_SOURCE = new Slot<>(Boolean.FALSE);
     public static final Slot<Boolean> SUPPRESSED_OFFSETS = new Slot<>(Boolean.FALSE);
+    public static final Slot<Boolean> STILL_SHAPE = new Slot<>(Boolean.FALSE);
     public static final Slot<Boolean> RESOLVING_SHAPE = new Slot<>(Boolean.FALSE);
+    public static final Slot<Boolean> EXACT = new Slot<>(Boolean.FALSE);
+    public static final Slot<Set<BlockPos>> RESTORING = new Slot<>(Set.of());
     public static final Slot<Boolean> HIGHLIGHTING = new Slot<>(Boolean.FALSE);
     public static final Slot<AtomicReference<BlockState>> PLACED_HALF = new Slot<>(null);
     public static final Slot<List<Layers.Replaced>> REPLACED_LAYERS = new Slot<>(null);
     public static final Slot<BlockEntity> VIEWED_ENTITY = new Slot<>(null);
+    public static final Slot<Connections.Viewer> VIEWER = new Slot<>(null);
     public static final Slot<MixedSlabs.HalfView> VIEWED_HALF = new Slot<>(null);
+    public static final Slot<MixedSlabs.MinedHalf> MINED_HALF = new Slot<>(null);
+    public static final Slot<Map<Offsets.Standing, Vec3>> KNOWN_SHIFTS = new Slot<>(null);
     private static final ThreadLocal<Scope> CURRENT = ThreadLocal.withInitial(Scope::new);
 
     private final Object[] values = new Object[Slot.ALL.size()];

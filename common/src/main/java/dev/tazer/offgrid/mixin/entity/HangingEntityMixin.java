@@ -1,5 +1,7 @@
 package dev.tazer.offgrid.mixin.entity;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.tazer.offgrid.world.AssembledCell;
 import dev.tazer.offgrid.world.FlatPaintings;
 import dev.tazer.offgrid.world.Overlays;
@@ -15,6 +17,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+//? if >=26.4 {
+/*import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+*///?}
 //? if >=26 {
 /*import net.minecraft.world.entity.decoration.painting.Painting;
 *///?} else {
@@ -28,13 +33,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 //?} else {
-/*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+/*import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.DiodeBlock;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 *///?}
@@ -65,6 +66,13 @@ public abstract class HangingEntityMixin extends BlockAttachedEntity {
     protected abstract void setDirectionRaw(Direction direction);
     *///?}
 
+    //? if >=26.4 {
+    /*@Inject(method = "recreateFromPacket", at = @At("HEAD"))
+    private void offgrid$keepFlatTop(ClientboundAddEntityPacket packet, CallbackInfo ci) {
+        this.setYRot(packet.getYRot());
+    }
+    *///?}
+
     //? if >=1.21 {
     protected HangingEntityMixin(EntityType<? extends BlockAttachedEntity> type, Level level) {
         super(type, level);
@@ -88,12 +96,9 @@ public abstract class HangingEntityMixin extends BlockAttachedEntity {
         ci.cancel();
     }
 
-    @Inject(method = "survives", at = @At("HEAD"), cancellable = true)
-    private void offgrid$surviveOnSurface(CallbackInfoReturnable<Boolean> cir) {
-        Boolean survives = SurfaceMounts.survivesOverride((HangingEntity) (Object) this);
-        if (survives != null) {
-            cir.setReturnValue(survives);
-        }
+    @WrapMethod(method = "survives")
+    private boolean offgrid$surviveOnSurface(Operation<Boolean> original) {
+        return SurfaceMounts.survives((HangingEntity) (Object) this, original::call);
     }
 
     //? if >=1.21 {
@@ -118,38 +123,12 @@ public abstract class HangingEntityMixin extends BlockAttachedEntity {
     private void offgrid$mountOnSurface(CallbackInfo ci) {
         SurfaceMounts.shift((HangingEntity) (Object) this);
     }
-
-    @Inject(method = "survives", at = @At("HEAD"), cancellable = true)
-    private void offgrid$surviveFlat(CallbackInfoReturnable<Boolean> cir) {
-        HangingEntity self = (HangingEntity) (Object) this;
-        if (!FlatPaintings.isFlat(self)) return;
-        Level level = self.level();
-        if (!level.noCollision(self)) {
-            cir.setReturnValue(false);
-            return;
-        }
-
-        AABB support = self.getBoundingBox().move(this.direction.getStepX() * -0.5, this.direction.getStepY() * -0.5, this.direction.getStepZ() * -0.5).deflate(1.0E-7);
-        for (BlockPos cursor : BlockPos.betweenClosed(BlockPos.containing(support.minX, support.minY, support.minZ), BlockPos.containing(support.maxX, support.maxY, support.maxZ))) {
-            if (Block.canSupportCenter(level, cursor, this.direction)) {
-                continue;
-            }
-
-            BlockState state = level.getBlockState(cursor);
-            if (!state.isSolid() && !DiodeBlock.isDiode(state)) {
-                cir.setReturnValue(false);
-                return;
-            }
-        }
-
-        cir.setReturnValue(level.getEntities(self, self.getBoundingBox(), entity -> entity instanceof HangingEntity).isEmpty());
-    }
     *///?}
 
     //? if <1.21 {
     /*@WrapOperation(method = "setPos", at = @At(value = "INVOKE", target = "Lnet/minecraft/core/BlockPos;containing(DDD)Lnet/minecraft/core/BlockPos;"))
     private BlockPos offgrid$unshiftedPos(double x, double y, double z, Operation<BlockPos> original) {
-        Vec3 offset = ((SurfaceMounted) this).offgrid$getSurfaceOffset();
+        Vec3 offset = ((HangingEntity) (Object) this).level().isClientSide() ? Vec3.ZERO : ((SurfaceMounted) this).offgrid$getSurfaceOffset();
         return original.call(x - offset.x, y - offset.y, z - offset.z);
     }
 

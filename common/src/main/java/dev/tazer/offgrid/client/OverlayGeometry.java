@@ -5,7 +5,7 @@ import dev.tazer.offgrid.world.Blocklogging;
 import dev.tazer.offgrid.world.Cell;
 import dev.tazer.offgrid.world.Layers;
 import dev.tazer.offgrid.world.OffgridChunk;
-import dev.tazer.offgrid.world.OffgridIndex;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.Offsets;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.Overlays;
@@ -22,9 +22,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+//? if >=26.4 {
+/*import com.mojang.blaze3d.vertex.SectionBufferBuilder;
+*///?} else {
+import com.mojang.blaze3d.vertex.VertexConsumer;
+//?}
 //? if >=26 {
-/*import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
+/*import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
@@ -34,7 +38,6 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import java.util.function.Function;
 *///?} else {
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
@@ -59,9 +62,9 @@ public class OverlayGeometry {
     }
 
     private static boolean scan(BlockGetter getter, BlockPos origin, @Nullable List<Entry> into) {
-        OffgridIndex index = OffgridIndex.of(getter);
-        if (index == null || index.isEmpty()) return false;
-        OffgridChunk chunk = index.getChunk(ChunkPos.asLong(origin.getX() >> 4, origin.getZ() >> 4));
+        OffgridLevel offgrid = OffgridLevel.find(getter);
+        if (offgrid == null || offgrid.isEmpty()) return false;
+        OffgridChunk chunk = offgrid.getChunk(ChunkPos.asLong(origin.getX() >> 4, origin.getZ() >> 4));
         if (chunk == null) return false;
         boolean found = false;
         int minY = origin.getY();
@@ -89,7 +92,7 @@ public class OverlayGeometry {
                 Blocklogging.Blocklog cut = Blocklogging.at(getter, host, overlay);
                 List<AABB> open = cut == null ? null : cut.open();
                 if (open instanceof Layers.HostOutline) {
-                    open = HostFaces.of(Blocklogging.hostState(getter, host), host, open);
+                    open = HostFaces.of(getter, Blocklogging.hostState(getter, host), host, overlay.getOffset(), open);
                 }
 
                 into.add(new Entry(host, overlay, state, overlay.getOffset(), open));
@@ -100,17 +103,28 @@ public class OverlayGeometry {
         return found;
     }
 
-    //? if >=26 {
+    //? if >=26.4 {
+    /*public static void render(BlockAndTintGetter region, BlockPos origin, Function<ChunkSectionLayer, SectionBufferBuilder> buffers) {
+        render(region, origin, collect(region, origin), buffers);
+    }
+
+    public static void render(BlockAndTintGetter region, BlockPos origin, List<Entry> entries, Function<ChunkSectionLayer, SectionBufferBuilder> buffers) {
+        OverlayShaderTags tags = OverlayShaderTags.create();
+        render(region, origin, entries, (x, y, z, quad, instance) -> tags.tag(buffers.apply(quad.materialInfo().layer())).addQuad(x, y, z, quad, instance), tags);
+    }
+    *///?} else if >=26 {
     /*public static void render(BlockAndTintGetter region, BlockPos origin, Function<ChunkSectionLayer, VertexConsumer> buffers) {
         render(region, origin, collect(region, origin), buffers);
     }
 
     public static void render(BlockAndTintGetter region, BlockPos origin, List<Entry> entries, Function<ChunkSectionLayer, VertexConsumer> buffers) {
         OverlayShaderTags tags = OverlayShaderTags.create();
-        render(region, origin, entries, output(buffers, tags), tags);
+        render(region, origin, entries, (x, y, z, quad, instance) -> tags.tag(buffers.apply(quad.materialInfo().layer())).putBlockBakedQuad(x, y, z, quad, instance), tags);
     }
+    *///?}
 
-    private static void render(BlockAndTintGetter region, BlockPos origin, List<Entry> entries, BlockQuadOutput output, OverlayShaderTags tags) {
+    //? if >=26 {
+    /*private static void render(BlockAndTintGetter region, BlockPos origin, List<Entry> entries, BlockQuadOutput output, OverlayShaderTags tags) {
         if (entries.isEmpty()) return;
         Minecraft minecraft = Minecraft.getInstance();
         ModelBlockRenderer loose = new ModelBlockRenderer(minecraft.options.ambientOcclusion().get(), false, minecraft.getBlockColors());
@@ -118,15 +132,21 @@ public class OverlayGeometry {
         BlockStateModelSet models = minecraft.getModelManager().getBlockStateModelSet();
         Offsets.suppress(() -> {
             for (Entry entry : entries) {
+                BlockPos host = entry.host();
+                BlockState state = entry.state();
+                ModelBlockRenderer renderer = entry.culls() ? culled : loose;
+                BlockStateModel model = entry.model(models.get(state));
                 tags.enter(entry);
-                entry.view(() -> (entry.culls() ? culled : loose).tesselateBlock(output, entry.x(origin), entry.y(origin), entry.z(origin), region, entry.host(), entry.state(), entry.model(models.get(entry.state())), entry.state().getSeed(entry.host())));
+                //? if >=26.4 {
+                /^BlockPos cell = host.subtract(origin);
+                BlockQuadOutput target = entry.culls() ? output : new OffsetQuadOutput(output, entry.offset());
+                entry.view(() -> renderer.tesselateBlock(target, cell.getX(), cell.getY(), cell.getZ(), region, host, state, model, state.getSeed(host)));
+                ^///?} else {
+                entry.view(() -> renderer.tesselateBlock(output, entry.x(origin), entry.y(origin), entry.z(origin), region, host, state, model, state.getSeed(host)));
+                //?}
                 tags.exit();
             }
         });
-    }
-
-    private static BlockQuadOutput output(Function<ChunkSectionLayer, VertexConsumer> buffers, OverlayShaderTags tags) {
-        return (x, y, z, quad, instance) -> tags.tag(buffers.apply(quad.materialInfo().layer())).putBlockBakedQuad(x, y, z, quad, instance);
     }
     *///?} else {
     public static void render(BlockAndTintGetter region, BlockPos origin, Function<RenderType, VertexConsumer> buffers) {

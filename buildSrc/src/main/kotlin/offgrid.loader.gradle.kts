@@ -42,7 +42,7 @@ val metadata: Map<String, String> = mapOf(
     "license" to mod("license"),
     "description" to mod("description"),
     "java" to javaVersion.toString(),
-    "fabric_loader" to setting("fabric.loader"),
+    "fabric_loader" to setting("fabric.loader_minimum"),
     "fabric_minecraft" to (versionedOrNull("fabric_minecraft") ?: ""),
     "neoforge_minecraft" to (versionedOrNull("neoforge_minecraft") ?: ""),
     "neoforge_range" to (versionedOrNull("neoforge_range") ?: ""),
@@ -57,6 +57,12 @@ val metadata: Map<String, String> = mapOf(
 tasks.named<JavaCompile>("compileJava") {
     dependsOn(commonJava)
     source(commonJava)
+    if (platform == "fabric") {
+        exclude(forgeOnlySources)
+    }
+    if (integration("snowrealmagic") == null) {
+        exclude(loaderOnlySources)
+    }
 }
 
 val mainClasses: FileCollection = the<SourceSetContainer>().named("main").get().output.classesDirs
@@ -84,7 +90,14 @@ tasks.named<ProcessResources>("processResources") {
 
 tasks.named<Jar>("sourcesJar") {
     dependsOn(commonJava, commonResources)
-    from(commonJava)
+    from(commonJava) {
+        if (platform == "fabric") {
+            exclude(forgeOnlySources)
+        }
+        if (integration("snowrealmagic") == null) {
+            exclude(loaderOnlySources)
+        }
+    }
     from(commonResources)
 }
 
@@ -116,8 +129,8 @@ publishMods {
         accessToken = providers.environmentVariable("CURSEFORGE_API_KEY")
         minecraftVersions.add(mcVersion)
         minecraftVersions.addAll(additionalVersions)
-        clientRequired = true
-        serverRequired = true
+        client = true
+        server = true
         if (platform == "fabric") {
             requires("fabric-api")
         }

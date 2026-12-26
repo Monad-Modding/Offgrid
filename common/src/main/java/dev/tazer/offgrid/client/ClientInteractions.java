@@ -18,7 +18,7 @@ public class ClientInteractions {
     public static InteractionResult use(MultiPlayerGameMode gameMode, LocalPlayer localPlayer, InteractionHand hand, OverlayHitResult hit) {
         ClientLevel level = (ClientLevel) localPlayer.level();
         BlockPos host = hit.getBlockPos();
-        Overlay overlay = Cells.find(level, host, hit.getOverlayId());
+        Overlay overlay = OffgridLevel.of(level).getOverlay(host, hit.getOverlayId());
         if (overlay == null) return InteractionResult.PASS;
         MultiPlayerGameModeAccessor accessor = (MultiPlayerGameModeAccessor) gameMode;
         accessor.offgrid$ensureHasSentCarriedItem();

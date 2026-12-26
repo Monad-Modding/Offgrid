@@ -52,6 +52,12 @@ repositories {
         }
         filter { includeGroup("net.caffeinemc") }
     }
+    exclusiveContent {
+        forRepository {
+            maven("https://maven.createmod.net") { name = "Create" }
+        }
+        filter { includeGroup("dev.engine-room.flywheel") }
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -62,6 +68,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 replaceSince("1.21.11", "ResourceLocation", "Identifier")
 replaceSince("26", "FabricDataOutput", "FabricPackOutput")
+replaceSince("26", "BushBlock", "VegetationBlock")
 replaceSince("26", "ServerWorldEvents", "ServerLevelEvents")
 replaceSince("26", "END_WORLD_TICK", "END_LEVEL_TICK")
 replaceSince("26", "player.canInteractWithBlock", "player.isWithinBlockInteractionRange")
@@ -75,3 +82,8 @@ replaceSince("26.2", "minecraft.setScreen(", "minecraft.gui.setScreen(")
 replaceSince("26.3", "RedStoneWireBlock", "RedstoneWireBlock")
 replaceSince("26.3", "PushReaction.BLOCK", "PushReaction.IMMOVEABLE")
 replaceSince("26.3", "LevelEvent.PARTICLES_AND_SOUND_WAX_ON", "LevelEvent.PARTICLES_WAX_ON")
+replaceSince("26.4", "flowing.getSource(false)", "flowing.getSource()")
+replaceSince("26.4", "int getFlammability(", "int getBurnOdds(")
+replaceSince("26.4", ".getFlammability(level", ".getBurnOdds(level")
+replaceSince("26.4", "int getFireSpreadSpeed(", "int getIgniteOdds(")
+replaceSince("26.4", ".getFireSpreadSpeed(level", ".getIgniteOdds(level")

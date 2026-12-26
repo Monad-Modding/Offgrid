@@ -2,6 +2,7 @@
 package dev.tazer.offgrid.neoforge.client.compat.snowrealmagic;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.tazer.offgrid.Offgrid;
 import dev.tazer.offgrid.client.OverlayShaderTags;
 import dev.tazer.offgrid.neoforge.client.NeoForgeBlockloggedModel;
 import net.minecraft.client.Minecraft;
@@ -12,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.event.AddSectionGeometryEvent;
@@ -25,11 +27,15 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class SnowRealMagicOverlayRender {
 
     @Nullable
     private static final MethodHandle RENDER_DATA = renderDataHandle();
+
+    private static final Set<BlockEntityType<?>> FAILED = ConcurrentHashMap.newKeySet();
 
     private SnowRealMagicOverlayRender() {
     }
@@ -76,6 +82,10 @@ public final class SnowRealMagicOverlayRender {
         try {
             return RENDER_DATA.invoke(blockEntity);
         } catch (Throwable throwable) {
+            if (FAILED.add(blockEntity.getType())) {
+                Offgrid.LOGGER.error("Could not read render data of {}", blockEntity.getBlockState(), throwable);
+            }
+
             return null;
         }
     }

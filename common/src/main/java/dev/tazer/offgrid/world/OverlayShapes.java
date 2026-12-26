@@ -1,11 +1,13 @@
 package dev.tazer.offgrid.world;
 
+import dev.tazer.offgrid.Offgrid;
 import dev.tazer.offgrid.OffgridTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -14,13 +16,21 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 public class OverlayShapes {
 
     private static final double ROPE_MIN = 7.5 / 16.0;
     private static final double ROPE_MAX = 8.5 / 16.0;
+    private static final Set<Block> FAILED = ConcurrentHashMap.newKeySet();
+
+    public static VoxelShape still(BlockState state) {
+        return Scope.with(Scope.STILL_SHAPE, state.hasOffsetFunction(), () -> state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty()));
+    }
 
     public static VoxelShape of(BlockState state, Vec3 offset) {
-        VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
+        VoxelShape shape = still(state);
         return shape.isEmpty() ? shape : hanging(state, offset, shape.move(offset.x, offset.y, offset.z));
     }
 
@@ -42,9 +52,16 @@ public class OverlayShapes {
                 VoxelShape shape = state.getShape(level, host, CollisionContext.empty());
                 return shape.isEmpty() ? shape : shape.move(offset.x, offset.y, offset.z);
             } catch (RuntimeException e) {
+                report(state, e);
                 return of(state, offset);
             }
         }));
+    }
+
+    private static void report(BlockState state, RuntimeException e) {
+        if (FAILED.add(state.getBlock())) {
+            Offgrid.LOGGER.error("{} could not work out its shape as an overlay, using its default shape", state, e);
+        }
     }
 
     private static VoxelShape hanging(BlockState state, Vec3 offset, VoxelShape shape) {
@@ -78,6 +95,7 @@ public class OverlayShapes {
         try {
             shape = OverlayContext.call(level, host, overlay, () -> overlay.getState().getCollisionShape(level, host, context));
         } catch (RuntimeException e) {
+            report(overlay.getState(), e);
             return collision(overlay);
         }
 

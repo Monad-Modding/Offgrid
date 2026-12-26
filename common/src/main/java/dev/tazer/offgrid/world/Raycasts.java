@@ -13,8 +13,6 @@ import org.jetbrains.annotations.Nullable;
 
 public class Raycasts {
 
-    private static final double EPSILON = 1.0E-6;
-
     @Nullable
     public static BlockHitResult clipBlock(BlockGetter getter, Vec3 from, Vec3 to, BlockPos pos, VoxelShape shape, BlockState state) {
         BlockHitResult result = shape.clip(from, to, pos);
@@ -26,34 +24,34 @@ public class Raycasts {
 
     @Nullable
     public static BlockHitResult clip(Level level, Vec3 from, Vec3 to, BlockPos pos, @Nullable BlockHitResult original) {
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index == null || index.isEmpty()) return original;
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (offgrid.isEmpty()) return original;
         BlockHitResult best = original;
         double nearest = original == null ? Double.MAX_VALUE : original.getLocation().distanceToSqr(from);
-        best = test(level, index, pos, pos, from, to, best, nearest);
+        best = test(level, offgrid, pos, pos, from, to, best, nearest);
 
         for (Direction direction : Direction.values()) {
             BlockPos neighbour = pos.relative(direction);
-            if (index.getCell(neighbour) == null) {
+            if (offgrid.getCell(neighbour) == null) {
                 continue;
             }
 
             double distance = best == null ? Double.MAX_VALUE : best.getLocation().distanceToSqr(from);
-            best = test(level, index, pos, neighbour, from, to, best, distance);
+            best = test(level, offgrid, pos, neighbour, from, to, best, distance);
         }
 
         return best;
     }
 
     @Nullable
-    private static BlockHitResult test(Level level, OffgridIndex index, BlockPos visiting, BlockPos pos, Vec3 from, Vec3 to, @Nullable BlockHitResult best, double nearest) {
-        Cell cell = index.getCell(pos);
+    private static BlockHitResult test(Level level, OffgridLevel offgrid, BlockPos visiting, BlockPos pos, Vec3 from, Vec3 to, @Nullable BlockHitResult best, double nearest) {
+        Cell cell = offgrid.getCell(pos);
         if (cell == null) return best;
         BlockHitResult result = best;
         double closest = nearest;
 
         if (cell.offset() != null && level.hasChunkAt(pos)) {
-            BlockState state = Cells.realState(level, pos);
+            BlockState state = OffgridLevel.of(level).getRealState(pos);
             VoxelShape shape = state.getShape(level, pos, CollisionContext.empty());
             BlockHitResult hit = shape.isEmpty() ? null : shape.clip(from, to, pos);
             if (hit != null && reachedFrom(visiting, pos, hit.getLocation(), from, to)) {
@@ -87,8 +85,8 @@ public class Raycasts {
     }
 
     private static boolean reachedFrom(BlockPos visiting, BlockPos cell, Vec3 hit, Vec3 from, Vec3 to) {
-        if (hit.x >= visiting.getX() - EPSILON && hit.x <= visiting.getX() + 1 + EPSILON && hit.y >= visiting.getY() - EPSILON && hit.y <= visiting.getY() + 1 + EPSILON && hit.z >= visiting.getZ() - EPSILON && hit.z <= visiting.getZ() + 1 + EPSILON) return true;
-        Vec3 inside = hit.add(to.subtract(from).normalize().scale(EPSILON));
+        if (hit.x >= visiting.getX() - Support.EPSILON && hit.x <= visiting.getX() + 1 + Support.EPSILON && hit.y >= visiting.getY() - Support.EPSILON && hit.y <= visiting.getY() + 1 + Support.EPSILON && hit.z >= visiting.getZ() - Support.EPSILON && hit.z <= visiting.getZ() + 1 + Support.EPSILON) return true;
+        Vec3 inside = hit.add(to.subtract(from).normalize().scale(Support.EPSILON));
         BlockPos containing = BlockPos.containing(inside);
         return containing.distManhattan(cell) > 1;
     }

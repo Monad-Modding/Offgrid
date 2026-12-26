@@ -3,7 +3,7 @@ package dev.tazer.offgrid.compat.light;
 import dev.tazer.offgrid.platform.Services;
 import dev.tazer.offgrid.world.Cell;
 import dev.tazer.offgrid.world.OffgridChunk;
-import dev.tazer.offgrid.world.OffgridIndex;
+import dev.tazer.offgrid.world.OffgridLevel;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -17,9 +17,9 @@ public class OverlayLight {
 
     public static int emission(@Nullable BlockGetter level, int x, int y, int z, int original) {
         if (original >= 15) return original;
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index == null || index.isEmpty()) return original;
-        Cell cell = index.getCell(x, y, z);
+        OffgridLevel offgrid = OffgridLevel.find(level);
+        if (offgrid == null || offgrid.isEmpty()) return original;
+        Cell cell = offgrid.getCell(x, y, z);
         return cell == null ? original : Math.max(original, cell.light());
     }
 

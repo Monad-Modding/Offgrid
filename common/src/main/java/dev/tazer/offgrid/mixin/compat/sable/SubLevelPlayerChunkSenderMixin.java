@@ -5,7 +5,7 @@ import dev.ryanhcode.sable.sublevel.plot.SubLevelPlayerChunkSender;
 import dev.tazer.offgrid.network.ChunkSync;
 import dev.tazer.offgrid.network.OffgridNetwork;
 import dev.tazer.offgrid.platform.condition.IfModPresent;
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.OffgridLevel;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -28,7 +28,7 @@ public class SubLevelPlayerChunkSenderMixin {
     @Inject(method = "sendChunk", at = @At("TAIL"))
     private static void offgrid$sendCells(Consumer<Packet<? super ClientGamePacketListener>> consumer, LevelLightEngine light, LevelChunk chunk, CallbackInfo ci) {
         if (!(chunk.getLevel() instanceof ServerLevel level)) return;
-        ChunkSync packet = Cells.snapshot(level, chunk);
+        ChunkSync packet = OffgridLevel.of(level).snapshot(chunk);
         if (packet != null) {
             consumer.accept(new ClientboundCustomPayloadPacket(OffgridNetwork.CHUNK.wrap(packet)));
         }

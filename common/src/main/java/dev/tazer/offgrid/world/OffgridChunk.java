@@ -24,16 +24,18 @@ import java.util.OptionalLong;
 public class OffgridChunk {
 
     public static final MapCodec<OffgridChunk> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            Codec.INT.optionalFieldOf("version").forGetter(chunk -> Optional.of(1)),
             lenient(StoredCell.CODEC, "cell").optionalFieldOf("cells", List.of()).forGetter(OffgridChunk::storedCells),
             lenient(ScheduledTick.CODEC, "scheduled tick").optionalFieldOf("ticks", List.of()).forGetter(chunk -> List.copyOf(chunk.ticks)),
             Codec.INT.optionalFieldOf("next_id", 0).forGetter(chunk -> chunk.nextId)
-    ).apply(instance, OffgridChunk::new));
+    ).apply(instance, (version, cells, ticks, nextId) -> new OffgridChunk(cells, ticks, nextId)));
     public static final Codec<OffgridChunk> CODEC = MAP_CODEC.codec();
 
     private final List<ScheduledTick> ticks = new ArrayList<>();
     private volatile Long2ObjectMap<Cell> cells = Long2ObjectMaps.emptyMap();
+    private volatile long sections;
     @Nullable
-    private volatile SectionIndex sections;
+    private volatile Contents contents;
     private int nextId;
 
     public OffgridChunk() {
@@ -56,7 +58,7 @@ public class OffgridChunk {
             }
         }
 
-        this.cells = Long2ObjectMaps.unmodifiable(loaded);
+        this.setCells(loaded);
         this.nextId = highest;
 
         for (ScheduledTick tick : ticks) {
@@ -67,7 +69,7 @@ public class OffgridChunk {
         }
     }
 
-    private static <T> Codec<List<T>> lenient(Codec<T> codec, String kind) {
+    public static <T> Codec<List<T>> lenient(Codec<T> codec, String kind) {
         return Codec.PASSTHROUGH.listOf().xmap(entries -> decodeEach(codec, kind, entries), values -> encodeEach(codec, kind, values));
     }
 
@@ -104,7 +106,30 @@ public class OffgridChunk {
 
     @Nullable
     public Cell get(long pos) {
-        return this.cells.get(pos);
+        return this.hasCellsBetween(BlockPos.getY(pos) >> 4, BlockPos.getY(pos) >> 4) ? this.cells.get(pos) : null;
+    }
+
+    public boolean hasCellsBetween(int minSection, int maxSection) {
+        long sections = this.sections;
+        if (sections == 0) return false;
+
+        for (int section = minSection; section <= maxSection; section++) {
+            if ((sections >>> section & 1) != 0) return true;
+        }
+
+        return false;
+    }
+
+    private void setCells(Long2ObjectOpenHashMap<Cell> next) {
+        long sections = 0;
+
+        for (long pos : next.keySet()) {
+            sections |= 1L << (BlockPos.getY(pos) >> 4);
+        }
+
+        this.sections |= sections;
+        this.cells = Long2ObjectMaps.unmodifiable(next);
+        this.sections = sections;
     }
 
     public Cell getOrEmpty(long pos) {
@@ -117,21 +142,35 @@ public class OffgridChunk {
     }
 
     public boolean hasCellsInSection(int sectionY) {
+        return !this.cells.isEmpty() && this.getContents().sections().contains(sectionY);
+    }
+
+    public List<TickingOverlay> getTicking() {
+        return this.cells.isEmpty() ? List.of() : this.getContents().ticking();
+    }
+
+    private Contents getContents() {
         Long2ObjectMap<Cell> current = this.cells;
-        if (current.isEmpty()) return false;
-        SectionIndex index = this.sections;
-        if (index == null || index.cells() != current) {
-            IntOpenHashSet ys = new IntOpenHashSet();
+        Contents known = this.contents;
+        if (known != null && known.cells() == current) return known;
+        IntSet sections = new IntOpenHashSet();
+        List<TickingOverlay> ticking = new ArrayList<>();
 
-            for (long key : current.keySet()) {
-                ys.add(SectionPos.blockToSectionCoord(BlockPos.getY(key)));
+        for (Long2ObjectMap.Entry<Cell> entry : current.long2ObjectEntrySet()) {
+            BlockPos host = BlockPos.of(entry.getLongKey());
+            sections.add(SectionPos.blockToSectionCoord(host.getY()));
+
+            for (Overlay overlay : entry.getValue().overlays()) {
+                if (overlay.getState().hasBlockEntity() || overlay.getState().isRandomlyTicking()) {
+                    ticking.add(new TickingOverlay(host, overlay));
+                }
             }
-
-            index = new SectionIndex(current, ys);
-            this.sections = index;
         }
 
-        return index.ys().contains(sectionY);
+        Contents found = new Contents(current, sections, ticking);
+        this.contents = found;
+
+        return found;
     }
 
     public boolean isEmpty() {
@@ -149,7 +188,7 @@ public class OffgridChunk {
             this.ticks.removeIf(tick -> tick.pos() == pos && cell.find(tick.id()) == null);
         }
 
-        this.cells = Long2ObjectMaps.unmodifiable(next);
+        this.setCells(next);
     }
 
     public void replaceAll(Long2ObjectMap<Cell> cells) {
@@ -161,7 +200,7 @@ public class OffgridChunk {
             }
         }
 
-        this.cells = Long2ObjectMaps.unmodifiable(next);
+        this.setCells(next);
         this.ticks.clear();
     }
 
@@ -218,6 +257,9 @@ public class OffgridChunk {
         ).apply(instance, ScheduledTick::new));
     }
 
-    public record SectionIndex(Long2ObjectMap<Cell> cells, IntSet ys) {
+    public record Contents(Long2ObjectMap<Cell> cells, IntSet sections, List<TickingOverlay> ticking) {
+    }
+
+    public record TickingOverlay(BlockPos host, Overlay overlay) {
     }
 }

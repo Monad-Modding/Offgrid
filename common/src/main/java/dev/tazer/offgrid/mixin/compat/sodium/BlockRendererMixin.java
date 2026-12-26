@@ -28,7 +28,7 @@ public abstract class BlockRendererMixin extends AbstractBlockRenderContext {
     @ModifyExpressionValue(method = "renderModel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 offgrid$offsetBlock(Vec3 original, @Local(argsOnly = true) BlockState state, @Local(argsOnly = true, ordinal = 0) BlockPos pos) {
         if (Offsets.isSuppressed()) return original;
-        Vec3 offset = Offsets.of(this.level, pos, state);
+        Vec3 offset = Offsets.shift(this.level, pos, state);
         return offset == null ? original : original.add(offset);
     }
 }

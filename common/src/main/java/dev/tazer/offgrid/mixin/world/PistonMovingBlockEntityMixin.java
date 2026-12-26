@@ -1,5 +1,6 @@
 package dev.tazer.offgrid.mixin.world;
 
+import dev.tazer.offgrid.Offgrid;
 import dev.tazer.offgrid.world.AssembledCell;
 import dev.tazer.offgrid.world.MovingBlockData;
 import dev.tazer.offgrid.world.MovingBlockDataHolder;
@@ -90,25 +91,25 @@ public abstract class PistonMovingBlockEntityMixin extends BlockEntity implement
     @Inject(method = "saveAdditional", at = @At("TAIL"))
     private void offgrid$saveMovingBlock(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
         if (this.offgrid$movingBlockData != null) {
-            MovingBlockData.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), this.offgrid$movingBlockData).result().ifPresent(encoded -> tag.put(MovingBlockData.KEY, encoded));
+            MovingBlockData.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), this.offgrid$movingBlockData).resultOrPartial(error -> Offgrid.LOGGER.error("Could not save moving block: {}", error)).ifPresent(encoded -> tag.put(MovingBlockData.KEY, encoded));
         }
     }
 
     @Inject(method = "loadAdditional", at = @At("TAIL"))
     private void offgrid$loadMovingBlock(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
-        this.offgrid$movingBlockData = tag.contains(MovingBlockData.KEY) ? MovingBlockData.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get(MovingBlockData.KEY)).result().orElse(null) : null;
+        this.offgrid$movingBlockData = tag.contains(MovingBlockData.KEY) ? MovingBlockData.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), tag.get(MovingBlockData.KEY)).resultOrPartial(error -> Offgrid.LOGGER.error("Dropping unreadable moving block: {}", error)).orElse(null) : null;
     }
     //?} else {
     /*@Inject(method = "saveAdditional", at = @At("TAIL"))
     private void offgrid$saveMovingBlock(CompoundTag tag, CallbackInfo ci) {
         if (this.offgrid$movingBlockData != null) {
-            MovingBlockData.CODEC.encodeStart(NbtOps.INSTANCE, this.offgrid$movingBlockData).result().ifPresent(encoded -> tag.put(MovingBlockData.KEY, encoded));
+            MovingBlockData.CODEC.encodeStart(NbtOps.INSTANCE, this.offgrid$movingBlockData).resultOrPartial(error -> Offgrid.LOGGER.error("Could not save moving block: {}", error)).ifPresent(encoded -> tag.put(MovingBlockData.KEY, encoded));
         }
     }
 
     @Inject(method = "load", at = @At("TAIL"))
     private void offgrid$loadMovingBlock(CompoundTag tag, CallbackInfo ci) {
-        this.offgrid$movingBlockData = tag.contains(MovingBlockData.KEY) ? MovingBlockData.CODEC.parse(NbtOps.INSTANCE, tag.get(MovingBlockData.KEY)).result().orElse(null) : null;
+        this.offgrid$movingBlockData = tag.contains(MovingBlockData.KEY) ? MovingBlockData.CODEC.parse(NbtOps.INSTANCE, tag.get(MovingBlockData.KEY)).resultOrPartial(error -> Offgrid.LOGGER.error("Dropping unreadable moving block: {}", error)).orElse(null) : null;
     }
     *///?}
 }

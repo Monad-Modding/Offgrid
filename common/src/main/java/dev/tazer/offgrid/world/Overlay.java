@@ -2,20 +2,29 @@ package dev.tazer.offgrid.world;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.tazer.offgrid.api.OverlayBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.gameevent.GameEventListener;
+import net.minecraft.world.level.gameevent.GameEventListenerRegistry;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
-public class Overlay {
+public class Overlay implements OverlayBlock {
 
     public static final Codec<Overlay> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("id").forGetter(Overlay::getId),
@@ -42,14 +51,17 @@ public class Overlay {
         this.blockEntityTag = blockEntityTag;
     }
 
+    @Override
     public int getId() {
         return this.id;
     }
 
+    @Override
     public BlockState getState() {
         return this.state;
     }
 
+    @Override
     public Vec3 getOffset() {
         return this.offset;
     }
@@ -59,6 +71,7 @@ public class Overlay {
         return this.blockEntityTag;
     }
 
+    @Override
     @Nullable
     public BlockEntity getBlockEntity() {
         return this.blockEntity;
@@ -101,8 +114,25 @@ public class Overlay {
         created.setLevel(level);
         this.blockEntity = created;
         this.tickerResolved = false;
+        this.listen(true);
 
         return created;
+    }
+
+    private void listen(boolean listening) {
+        if (!(this.blockEntity.getLevel() instanceof ServerLevel level)) return;
+        if (!(this.blockEntity.getBlockState().getBlock() instanceof EntityBlock entityBlock)) return;
+        GameEventListener listener = entityBlock.getListener(level, this.blockEntity);
+        BlockPos pos = this.blockEntity.getBlockPos();
+        LevelChunk chunk = listener == null ? null : level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) return;
+        GameEventListenerRegistry registry = chunk.getListenerRegistry(SectionPos.blockToSectionCoord(pos.getY()));
+
+        if (listening) {
+            registry.register(listener);
+        } else {
+            registry.unregister(listener);
+        }
     }
 
     public void loadBlockEntity(Level level, @Nullable CompoundTag tag) {
@@ -125,6 +155,7 @@ public class Overlay {
 
     public void discardBlockEntity() {
         if (this.blockEntity != null) {
+            this.listen(false);
             this.blockEntity.setRemoved();
             this.blockEntity = null;
         }
@@ -153,6 +184,9 @@ public class Overlay {
     }
 
     public boolean isSamePlacement(BlockState state, Vec3 offset) {
-        return this.state.getBlock() == state.getBlock() && this.offset.distanceToSqr(offset) < 1.0E-6;
+        if (this.state.getBlock() != state.getBlock() || this.offset.distanceToSqr(offset) >= Support.EPSILON * Support.EPSILON) return false;
+        VoxelShape shape = OverlayShapes.still(state);
+
+        return shape.isEmpty() || Shapes.joinIsNotEmpty(OverlayShapes.still(this.state), shape, BooleanOp.AND);
     }
 }

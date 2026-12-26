@@ -7,8 +7,10 @@ import dev.tazer.offgrid.slab.MixedSlabBlock;
 import dev.tazer.offgrid.slab.MixedSlabs;
 import dev.tazer.offgrid.world.MovingBlockData;
 import dev.tazer.offgrid.world.SlabMergeHolder;
+import dev.tazer.offgrid.world.SurfaceMounts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
@@ -30,6 +32,19 @@ public abstract class PistonBaseBlockMixin {
     @WrapOperation(method = "isPushable", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;hasBlockEntity()Z"))
     private static boolean offgrid$mixedSlabsMove(BlockState state, Operation<Boolean> original) {
         return original.call(state) && !(state.getBlock() instanceof MixedSlabBlock);
+    }
+
+    @WrapOperation(method = "moveBlocks", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/piston/PistonStructureResolver;resolve()Z"))
+    private boolean offgrid$loadStanding(PistonStructureResolver resolver, Operation<Boolean> original, @Local(argsOnly = true) Level level) {
+        if (!original.call(resolver)) return false;
+
+        if (level instanceof ServerLevel serverLevel) {
+            SurfaceMounts.push(serverLevel, resolver.getToPush(), resolver.getPushDirection());
+        }
+
+        MovingBlockData.loadStanding(level, resolver.getToPush());
+
+        return true;
     }
 
     @WrapOperation(method = "moveBlocks", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/piston/MovingPistonBlock;newMovingBlockEntity(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;ZZ)Lnet/minecraft/world/level/block/entity/BlockEntity;", ordinal = 0))

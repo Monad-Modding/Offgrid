@@ -6,7 +6,6 @@ import dev.tazer.offgrid.slab.MixedSlabBlock;
 import dev.tazer.offgrid.slab.MixedSlabBlockEntity;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -16,6 +15,11 @@ import net.minecraft.resources.ResourceKey;
 *///?}
 
 import java.util.function.BiConsumer;
+//? if >=26.4 {
+/*import net.minecraft.world.level.block.sounds.BlockSoundSets;
+*///?} else {
+import net.minecraft.world.level.block.SoundType;
+//?}
 
 public class OffgridBlocks {
 
@@ -43,7 +47,12 @@ public class OffgridBlocks {
     }
 
     private static BlockBehaviour.Properties mixedSlabProperties() {
-        BlockBehaviour.Properties properties = BlockBehaviour.Properties.of().mapColor(MapColor.STONE).sound(SoundType.STONE).strength(2, 6).noLootTable()
+        BlockBehaviour.Properties properties = BlockBehaviour.Properties.of().mapColor(MapColor.STONE).strength(2, 6).noLootTable()
+                //? if >=26.4 {
+                /*.sound(BlockSoundSets.STONE)
+                *///?} else {
+                .sound(SoundType.STONE)
+                //?}
                 .lightLevel(state -> state.getValue(MixedSlabBlock.LIGHT))
                 .isRedstoneConductor((state, level, pos) -> state.getValue(MixedSlabBlock.OPAQUE))
                 .isSuffocating((state, level, pos) -> state.getValue(MixedSlabBlock.OPAQUE))

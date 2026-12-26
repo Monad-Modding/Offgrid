@@ -10,7 +10,7 @@ import dev.tazer.offgrid.compat.create.CarriedCells;
 import dev.tazer.offgrid.platform.condition.IfModPresent;
 import dev.tazer.offgrid.world.AssembledCell;
 import dev.tazer.offgrid.world.Blocklogging;
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.OverlayContext;
 import dev.tazer.offgrid.world.OverlayShapes;
@@ -68,16 +68,17 @@ public abstract class ContraptionColliderMixin {
     private static void offgrid$collideWithOverlays(Level level, TranslatingContraption contraption, BlockPos anchor, Direction movement, CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ()) return;
 
+        OffgridLevel offgrid = OffgridLevel.of(level);
         for (BlockPos local : contraption.getOrCreateColliders(level, movement)) {
             BlockPos target = local.offset(anchor);
-            if (!Cells.hasOverlays(level, target)) {
+            if (!offgrid.hasOverlays(target)) {
                 continue;
             }
 
             StructureTemplate.StructureBlockInfo info = contraption.getBlocks().get(local);
             MovementBehaviour behaviour = info == null ? null : MovementBehaviour.REGISTRY.get(info.state());
 
-            for (Overlay overlay : Cells.overlays(level, target)) {
+            for (Overlay overlay : offgrid.getOverlays(target)) {
                 if (OverlayShapes.collision(level, target, overlay).isEmpty()) {
                     continue;
                 }

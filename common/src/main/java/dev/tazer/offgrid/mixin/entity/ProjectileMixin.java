@@ -2,7 +2,7 @@ package dev.tazer.offgrid.mixin.entity;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.OverlayContext;
 import dev.tazer.offgrid.world.OverlayHitResult;
@@ -17,7 +17,7 @@ public abstract class ProjectileMixin {
     @WrapMethod(method = "onHitBlock")
     private void offgrid$hitOverlay(BlockHitResult result, Operation<Void> original) {
         Level level = ((Projectile) (Object) this).level();
-        Overlay overlay = result instanceof OverlayHitResult hit ? Cells.find(level, hit.getBlockPos(), hit.getOverlayId()) : null;
+        Overlay overlay = result instanceof OverlayHitResult hit ? OffgridLevel.of(level).getOverlay(hit.getBlockPos(), hit.getOverlayId()) : null;
         if (overlay == null) {
             original.call(result);
             return;

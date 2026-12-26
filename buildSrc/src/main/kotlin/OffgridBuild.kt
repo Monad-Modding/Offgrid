@@ -25,6 +25,12 @@ fun Project.versionedOrNull(key: String): String? = findProperty("$mcVersion.$ke
 
 fun Project.integration(key: String, loader: String = platform): String? = versionedOrNull("$key.$loader") ?: versionedOrNull(key)
 
+fun Project.forgeIntegration(key: String): String? = integration(key, "neoforge") ?: integration(key, "forge")
+
+val forgeOnlySources: List<String> = listOf("quark", "additionalplacements").flatMap { listOf("dev/tazer/offgrid/compat/$it/**", "dev/tazer/offgrid/mixin/compat/$it/**") }
+
+val loaderOnlySources: List<String> = listOf("dev/tazer/offgrid/compat/snowrealmagic/**")
+
 fun Project.nestedJars(notation: String, pattern: String): org.gradle.api.file.FileCollection {
     val outer = configurations.detachedConfiguration(dependencies.create(notation)).apply { isTransitive = false }
     return files(provider { outer.files.flatMap { jar -> zipTree(jar).matching { include("META-INF/jars/$pattern") }.files } })
@@ -70,10 +76,10 @@ fun pluralDataPath(path: String): String {
 
 private val mixinLists: List<String> = listOf("mixins", "client", "server")
 
-@Suppress("UNCHECKED_CAST")
 val Project.refmap: String
     get() = "${mod("id")}.refmap.json"
 
+@Suppress("UNCHECKED_CAST")
 fun pruneMixinConfig(config: File, classesDirs: Iterable<File>, refmap: String?) {
     val json = JsonSlurper().parse(config) as MutableMap<String, Any?>
     val packagePath = (json["package"] as String).replace('.', '/')
@@ -90,25 +96,25 @@ fun pruneMixinConfig(config: File, classesDirs: Iterable<File>, refmap: String?)
     config.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(json)) + "\n")
 }
 
-data class OptionalMod(val id: String, val slug: String?, val curseforgeSlug: String?, val minimum: String, val below: String, val clientOnly: Boolean)
+data class OptionalMod(val id: String, val slug: String?, val curseforgeSlug: String?, val minimum: String, val clientOnly: Boolean)
 
 val Project.optionalMods: List<OptionalMod>
     get() = versionedOrNull("optional.$platform")?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.map { entry ->
         val words = entry.split(Regex("\\s+"))
         val clientOnly = words.last() == "client"
         val fields = if (clientOnly) words.dropLast(1) else words
-        val usage = "Optional mod entry '$entry' must be '<mod id>[/-] <minimum> <below> [client]', '-/<mod id> <minimum> <below> [client]' or '<mod id> <slug>[/<curseforge slug>] <minimum> <below> [client]', with '-' for a site the mod is not on"
+        val usage = "Optional mod entry '$entry' must be '<mod id>[/-] <minimum> [client]', '-/<mod id> <minimum> [client]' or '<mod id> <slug>[/<curseforge slug>] <minimum> [client]', with '-' for a site the mod is not on"
         when (fields.size) {
-            3 -> {
+            2 -> {
                 val sites = fields[0].split("/")
                 require(sites.size == 1 || sites.size == 2 && (sites[0] == "-") != (sites[1] == "-")) { usage }
                 val id = sites.first { it != "-" }
-                OptionalMod(id, id.takeIf { sites[0] != "-" }, id.takeIf { sites.getOrElse(1) { id } != "-" }, fields[1], fields[2], clientOnly)
+                OptionalMod(id, id.takeIf { sites[0] != "-" }, id.takeIf { sites.getOrElse(1) { id } != "-" }, fields[1], clientOnly)
             }
-            4 -> {
+            3 -> {
                 val slugs = fields[1].split("/")
                 val curseforge = slugs.getOrElse(1) { slugs[0] }
-                OptionalMod(fields[0], slugs[0].takeIf { it != "-" }, curseforge.takeIf { it != "-" }, fields[2], fields[3], clientOnly)
+                OptionalMod(fields[0], slugs[0].takeIf { it != "-" }, curseforge.takeIf { it != "-" }, fields[2], clientOnly)
             }
             else -> throw IllegalArgumentException(usage)
         }
@@ -116,11 +122,11 @@ val Project.optionalMods: List<OptionalMod>
 
 fun Project.optionalDependencies(modId: String): String = optionalMods.joinToString("") { mod ->
     val requirement = if (platform == "forge") "mandatory = false" else "type = \"optional\""
-    "\n[[dependencies.$modId]]\nmodId = \"${mod.id}\"\n$requirement\nversionRange = \"[${mod.minimum},${mod.below})\"\nordering = \"NONE\"\nside = \"${if (mod.clientOnly) "CLIENT" else "BOTH"}\"\n"
+    "\n[[dependencies.$modId]]\nmodId = \"${mod.id}\"\n$requirement\nversionRange = \"[${mod.minimum},)\"\nordering = \"NONE\"\nside = \"${if (mod.clientOnly) "CLIENT" else "BOTH"}\"\n"
 }
 
 val Project.fabricBreaks: String
-    get() = JsonOutput.toJson(optionalMods.associate { mod -> mod.id to listOf("<${mod.minimum}", ">=${mod.below}") })
+    get() = JsonOutput.toJson(optionalMods.associate { mod -> mod.id to "<${mod.minimum}" })
 
 val commonContent: org.gradle.api.attributes.Attribute<String> =
     org.gradle.api.attributes.Attribute.of("dev.tazer.offgrid.common", String::class.java)

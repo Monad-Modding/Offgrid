@@ -1,8 +1,8 @@
 [versions]
-stonecutter = "0.9.8"
-loom = "1.18.4"
-moddev = "2.0.148"
-mod-publish = "1.1.0"
+stonecutter = "0.10.1"
+loom = "1.20.2"
+moddev = "2.0.151"
+mod-publish = "2.2.1"
 
 [libraries]
 stonecutter = { module = "dev.kikugie:stonecutter", version.ref = "stonecutter" }

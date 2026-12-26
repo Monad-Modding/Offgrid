@@ -20,7 +20,7 @@ public abstract class ChainKnotEntityMixin {
 
     @WrapOperation(method = {"survives", "getKnotScale", "computeKnotScale"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"))
     private BlockState offgrid$seeLoggedConnector(Level level, BlockPos pos, Operation<BlockState> original) {
-        BlockState logged = Connections.loggedAt(level, pos);
+        BlockState logged = Connections.loggedAt(level, pos, true);
         return logged != null ? logged : original.call(level, pos);
     }
 }

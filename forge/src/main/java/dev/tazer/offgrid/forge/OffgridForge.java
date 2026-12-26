@@ -5,12 +5,14 @@ import dev.tazer.offgrid.OffgridConfig;
 import dev.tazer.offgrid.command.OffgridCommand;
 import dev.tazer.offgrid.compat.Integrations;
 import dev.tazer.offgrid.forge.client.OffgridForgeClient;
-import dev.tazer.offgrid.forge.compat.additionalplacements.AdditionalPlacementsSlabs;
-import dev.tazer.offgrid.forge.compat.quark.QuarkVerticalSlabs;
-import dev.tazer.offgrid.forge.compat.snowrealmagic.SnowRealMagicCover;
+import dev.tazer.offgrid.compat.additionalplacements.AdditionalPlacementsSlabs;
+import dev.tazer.offgrid.compat.create.MixedSlabPrinting;
+import dev.tazer.offgrid.compat.quark.QuarkVerticalSlabs;
+import dev.tazer.offgrid.compat.snowrealmagic.SnowRealMagicCover;
 import dev.tazer.offgrid.registry.OffgridBlocks;
 import dev.tazer.offgrid.slab.MixedSlabs;
 import dev.tazer.offgrid.world.Covers;
+import dev.tazer.offgrid.world.Detection;
 import dev.tazer.offgrid.world.OffgridChunk;
 import dev.tazer.offgrid.world.OffgridEvents;
 import net.minecraft.core.registries.Registries;
@@ -27,6 +29,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.ChunkDataEvent;
@@ -34,6 +37,7 @@ import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.registries.RegisterEvent;
@@ -62,6 +66,10 @@ public class OffgridForge {
             Covers.addCover(new SnowRealMagicCover());
         }
 
+        if (Integrations.isLoaded(Integrations.CREATE)) {
+            modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(MixedSlabPrinting::register));
+        }
+
         modBus.addListener(OffgridForge::onRegister);
         modBus.addListener(OffgridForge::onCapabilities);
         MinecraftForge.EVENT_BUS.addGenericListener(LevelChunk.class, OffgridForge::onAttachChunk);
@@ -73,6 +81,7 @@ public class OffgridForge {
         MinecraftForge.EVENT_BUS.addListener(OffgridForge::onLevelUnload);
         MinecraftForge.EVENT_BUS.addListener(OffgridForge::onLogout);
         MinecraftForge.EVENT_BUS.addListener(OffgridForge::onCommands);
+        MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> Detection.forget());
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
             OffgridForgeClient.init(modBus);
@@ -119,7 +128,7 @@ public class OffgridForge {
         if (event.getChunk() instanceof LevelChunk || !(event.getLevel() instanceof ServerLevel level)) return;
         OffgridChunk pending = ForgeChunkData.generating(level.dimension(), event.getChunk().getPos().toLong(), false);
         if (pending != null && !pending.isEmpty()) {
-            OffgridChunk.CODEC.encodeStart(NbtOps.INSTANCE, pending).result().ifPresent(encoded -> event.getData().put(GENERATING_KEY, encoded));
+            OffgridChunk.CODEC.encodeStart(NbtOps.INSTANCE, pending).resultOrPartial(error -> Offgrid.LOGGER.error("Could not save generating chunk data: {}", error)).ifPresent(encoded -> event.getData().put(GENERATING_KEY, encoded));
         }
     }
 
@@ -129,7 +138,7 @@ public class OffgridForge {
             if (!(event.getLevel() instanceof ServerLevel level)) return;
             Tag stored = event.getData().get(GENERATING_KEY);
             if (stored != null) {
-                OffgridChunk.CODEC.parse(NbtOps.INSTANCE, stored).result().ifPresent(pending -> ForgeChunkData.restoreGenerating(level.dimension(), event.getChunk().getPos().toLong(), pending));
+                OffgridChunk.CODEC.parse(NbtOps.INSTANCE, stored).resultOrPartial(error -> Offgrid.LOGGER.error("Could not read generating chunk data: {}", error)).ifPresent(pending -> ForgeChunkData.restoreGenerating(level.dimension(), event.getChunk().getPos().toLong(), pending));
             }
         }
     }

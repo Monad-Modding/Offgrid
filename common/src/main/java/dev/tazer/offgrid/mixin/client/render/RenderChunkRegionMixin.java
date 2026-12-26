@@ -2,14 +2,12 @@
 package dev.tazer.offgrid.mixin.client.render;
 
 import dev.tazer.offgrid.world.BlockEntities;
-import dev.tazer.offgrid.world.Connections;
-import dev.tazer.offgrid.world.OffgridIndex;
-import dev.tazer.offgrid.world.OffgridIndexHolder;
+import dev.tazer.offgrid.world.OffgridLevel;
+import dev.tazer.offgrid.world.OffgridLevelHolder;
 import net.minecraft.client.renderer.chunk.RenderChunkRegion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(RenderChunkRegion.class)
-public abstract class RenderChunkRegionMixin implements OffgridIndexHolder {
+public abstract class RenderChunkRegionMixin implements OffgridLevelHolder {
 
     @Shadow
     @Final
@@ -27,16 +25,8 @@ public abstract class RenderChunkRegionMixin implements OffgridIndexHolder {
 
     @Override
     @Nullable
-    public OffgridIndex offgrid$getIndex() {
-        return OffgridIndex.of(this.level);
-    }
-
-    @Inject(method = "getBlockState", at = @At("HEAD"), cancellable = true)
-    private void offgrid$viewLoggedConnector(BlockPos pos, CallbackInfoReturnable<BlockState> cir) {
-        BlockState viewed = Connections.viewedAt((RenderChunkRegion) (Object) this, pos);
-        if (viewed != null) {
-            cir.setReturnValue(viewed);
-        }
+    public OffgridLevel offgrid$getOffgridLevel() {
+        return OffgridLevel.find(this.level);
     }
 
     @Inject(method = "getBlockEntity", at = @At("HEAD"), cancellable = true)

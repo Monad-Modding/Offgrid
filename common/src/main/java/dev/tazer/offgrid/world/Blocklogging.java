@@ -1,18 +1,15 @@
 package dev.tazer.offgrid.world;
 
+import dev.tazer.offgrid.OffgridSettings;
 import dev.tazer.offgrid.OffgridTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.BooleanOp;
@@ -27,7 +24,6 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 public class Blocklogging {
@@ -35,39 +31,18 @@ public class Blocklogging {
     private static final Blocklog INVALID = new Blocklog(Shapes.empty(), Shapes.empty(), Shapes.empty(), List.of());
     private static final Map<Key, Blocklog> CACHE = new ConcurrentHashMap<>();
     private static final List<Predicate<BlockState>> HOSTS = new CopyOnWriteArrayList<>();
-    private static final List<Predicate<BlockState>> STEPPED = new CopyOnWriteArrayList<>();
 
     public static void addBlockloggable(Predicate<BlockState> host) {
         HOSTS.add(host);
     }
 
-    public static void addStepped(Predicate<BlockState> host) {
-        STEPPED.add(host);
-    }
-
-    @Nullable
-    public static Direction.Axis runAxis(BlockState state, BlockState host) {
-        if (!(state.getBlock() instanceof FenceBlock) && !(state.getBlock() instanceof WallBlock)) return null;
-        if (!host.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) return null;
-        if (host.getBlock() instanceof StairBlock) return host.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
-
-        for (Predicate<BlockState> stepped : STEPPED) {
-            if (stepped.test(host)) return host.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis();
-        }
-
-        return null;
-    }
-
-    private static boolean runsAlong(BlockState state, Direction.Axis axis) {
-        return Connections.connectsToward(state, Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE)) || Connections.connectsToward(state, Direction.fromAxisAndDirection(axis, Direction.AxisDirection.NEGATIVE));
-    }
-
     public static boolean canBlocklog(BlockState state) {
-        return state.is(OffgridTags.CAN_BLOCKLOG);
+        if (state.is(OffgridTags.NEVER_OFFGRID) || Detection.isPart(state)) return false;
+        return state.is(OffgridTags.CAN_BLOCKLOG) || OffgridSettings.detects() && Detection.joins(state);
     }
 
     public static boolean isBlockloggable(BlockState state) {
-        if (state.isAir()) return false;
+        if (state.isAir() || state.is(OffgridTags.NEVER_OFFGRID)) return false;
         if (state.is(OffgridTags.BLOCKLOGGABLE)) return true;
 
         for (Predicate<BlockState> host : HOSTS) {
@@ -87,6 +62,7 @@ public class Blocklogging {
 
     public static boolean allowsOffset(BlockState state, Vec3 offset) {
         if (Overlays.isZero(offset)) return true;
+        if (Layers.isLayer(state)) return offset.x == 0 && offset.z == 0;
         if (!isAxial(state)) return false;
         Direction.Axis axis = state.getValue(BlockStateProperties.AXIS);
         return Math.abs(axis.choose(offset.x, offset.y, offset.z)) <= Support.EPSILON;
@@ -109,6 +85,11 @@ public class Blocklogging {
 
     @Nullable
     public static Blocklog of(BlockState state, BlockState host, Vec3 offset) {
+        return of(state, host, offset, Vec3.ZERO);
+    }
+
+    @Nullable
+    public static Blocklog of(BlockState state, BlockState host, Vec3 offset, Vec3 hostOffset) {
         if (!allowsOffset(state, offset)) return null;
 
         if (Layers.isLayer(state)) {
@@ -117,14 +98,15 @@ public class Blocklogging {
             return null;
         }
 
-        Blocklog cut = CACHE.computeIfAbsent(new Key(state, host, offset), key -> Layers.isLayer(key.state()) ? computeLayer(key.state(), key.host()) : compute(key.state(), key.host(), key.offset()));
+        Blocklog cut = CACHE.computeIfAbsent(new Key(state, host, offset, hostOffset), key -> Layers.isLayer(key.state()) ? computeLayer(key.state(), key.host(), key.offset(), key.hostOffset()) : compute(key.state(), key.host(), key.offset()));
         return cut == INVALID ? null : cut;
     }
 
     @Nullable
     public static Blocklog at(BlockGetter getter, BlockPos host, BlockState state, Vec3 offset) {
         if (!canBlocklog(state) && !Layers.isLayer(state) || !allowsOffset(state, offset)) return null;
-        return of(state, hostState(getter, host), offset);
+        BlockState hostState = hostState(getter, host);
+        return of(state, hostState, offset, Layers.isLayer(state) ? Offsets.ofHitbox(getter, host, hostState) : Vec3.ZERO);
     }
 
     @Nullable
@@ -133,86 +115,15 @@ public class Blocklogging {
     }
 
     public static BlockState hostState(BlockGetter getter, BlockPos host) {
-        if (getter instanceof Level level) return Covers.raw(level, host, Cells.realState(level, host));
+        if (getter instanceof Level level) return Covers.raw(level, host, OffgridLevel.of(level).getRealState(host));
         return OverlayContext.outside(() -> Covers.raw(getter, host, getter.getBlockState(host)));
     }
 
     @Nullable
     public static BlockState refit(Level level, BlockPos host, Overlay overlay, BlockState requested) {
-        if (at(level, host, overlay) == null) return requested;
-        if (at(level, host, requested, overlay.getOffset()) != null) return requested;
-        return fit(requested, hostState(level, host), overlay.getState());
-    }
-
-    @Nullable
-    public static BlockState fit(BlockState state, BlockState host, @Nullable BlockState preferred) {
-        if (of(state, host) != null) return state;
-        if (!Connections.isConnector(state) || runAxis(state, host) != null) return null;
-        BlockState best = null;
-        int bestKept = -1;
-        int bestPreferred = -1;
-        int bestAdded = Integer.MAX_VALUE;
-
-        for (int connected = 0; connected < 16; connected++) {
-            BlockState candidate = state;
-            int kept = 0;
-            int matching = 0;
-            int added = 0;
-            int bit = 0;
-
-            for (Direction side : Direction.Plane.HORIZONTAL) {
-                boolean connects = (connected & (1 << bit++)) != 0;
-                boolean requested = Connections.connectsToward(state, side);
-                candidate = connects ? Connections.connect(candidate, side) : Connections.disconnect(candidate, side);
-
-                if (connects == requested) {
-                    kept++;
-                } else if (connects) {
-                    added++;
-                }
-
-                if (preferred != null && connects == Connections.connectsToward(preferred, side)) {
-                    matching++;
-                }
-            }
-
-            boolean better = kept > bestKept || kept == bestKept && (added < bestAdded || added == bestAdded && matching > bestPreferred);
-            if (!better) {
-                continue;
-            }
-
-            candidate = Connections.settlePost(candidate);
-            if (of(candidate, host) == null) {
-                continue;
-            }
-
-            best = candidate;
-            bestKept = kept;
-            bestPreferred = matching;
-            bestAdded = added;
-        }
-
-        return best;
-    }
-
-    public static boolean canArm(BlockState state, BlockState host, Direction side) {
-        if (!Connections.isConnector(state)) return false;
-        BlockState armed = Connections.connect(state, side);
-
-        for (int connected = 0; connected < 16; connected++) {
-            BlockState candidate = armed;
-            int bit = 0;
-
-            for (Direction other : Direction.Plane.HORIZONTAL) {
-                boolean connects = other == side || (connected & (1 << bit)) != 0;
-                bit++;
-                candidate = connects ? Connections.connect(candidate, other) : Connections.disconnect(candidate, other);
-            }
-
-            if (of(Connections.settlePost(candidate), host) != null) return true;
-        }
-
-        return false;
+        if (at(level, host, overlay) == null || at(level, host, requested, overlay.getOffset()) != null) return requested;
+        BlockState straight = Connections.straight(requested);
+        return at(level, host, straight, overlay.getOffset()) == null ? null : straight;
     }
 
     private static Blocklog compute(BlockState state, BlockState host, Vec3 offset) {
@@ -224,8 +135,13 @@ public class Blocklogging {
         if (!inside(outline.bounds())) return INVALID;
         VoxelShape cutOutline = Shapes.join(outline, hostShape, BooleanOp.ONLY_FIRST);
         if (cutOutline.isEmpty()) return INVALID;
-        Direction.Axis axis = runAxis(state, host);
-        if (axis != null ? !runsAlong(state, axis) : thins(state, outline, hostShape, offset)) return INVALID;
+
+        if (isAxial(state)) {
+            if (thins(outline, hostShape)) return INVALID;
+        } else if (!Connections.isConnector(state) && cutOutline.max(Direction.Axis.Y) < outline.max(Direction.Axis.Y) - Support.EPSILON) {
+            return INVALID;
+        }
+
         VoxelShape collision = moved(state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty()), offset);
         VoxelShape support = moved(state.getBlockSupportShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), offset);
         List<AABB> open = new ArrayList<>();
@@ -237,17 +153,18 @@ public class Blocklogging {
         return new Blocklog(cutOutline, cut(collision, capped(hostShape)), cut(support, hostShape), List.copyOf(open));
     }
 
-    private static Blocklog computeLayer(BlockState state, BlockState host) {
-        VoxelShape hostOutline = host.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
+    private static Blocklog computeLayer(BlockState state, BlockState host, Vec3 offset, Vec3 hostOffset) {
+        VoxelShape hostOutline = moved(OverlayShapes.still(host), hostOffset);
         VoxelShape outline = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
         if (outline.isEmpty()) return INVALID;
         if (Block.isShapeFullBlock(hostOutline)) return INVALID;
         if (outline.min(Direction.Axis.Y) > Support.EPSILON) return INVALID;
-        VoxelShape cutOutline = cut(outline, hostOutline);
+        if (offset.y > 0 && !Layers.hasStep(hostOutline, offset.y)) return INVALID;
+        VoxelShape cutOutline = cut(moved(outline, offset), hostOutline);
         if (cutOutline.isEmpty()) return INVALID;
-        VoxelShape collision = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
-        VoxelShape support = state.getBlockSupportShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
-        return new Blocklog(cutOutline, collision, cut(support, hostOutline), new Layers.HostOutline(hostOutline.toAabbs()));
+        VoxelShape collision = moved(state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty()), offset);
+        VoxelShape support = moved(state.getBlockSupportShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), offset);
+        return new Blocklog(cutOutline, collision, cut(support, hostOutline), new Layers.HostOutline(moved(hostOutline, offset.reverse()).toAabbs()));
     }
 
     private static VoxelShape capped(VoxelShape host) {
@@ -272,14 +189,6 @@ public class Blocklogging {
 
     private static VoxelShape cut(VoxelShape shape, VoxelShape host) {
         return shape.isEmpty() ? shape : Shapes.join(shape, host, BooleanOp.ONLY_FIRST);
-    }
-
-    private static boolean thins(BlockState state, VoxelShape outline, VoxelShape host, Vec3 offset) {
-        if (thins(outline, host, Blocklogging::spans)) return true;
-        if (!Connections.isConnector(state)) return false;
-        BlockState bare = Connections.bare(state);
-        VoxelShape post = Shapes.join(moved(bare.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty()), offset), outline, BooleanOp.AND);
-        return thins(post, host, (box, axis) -> axis == Direction.Axis.Y ? spans(box, axis) : Connections.continuesThrough(state, axis));
     }
 
     public static List<AABB> maximalBoxes(VoxelShape shape) {
@@ -328,20 +237,24 @@ public class Blocklogging {
         return sorted;
     }
 
-
-    private static boolean thins(VoxelShape shape, VoxelShape host, BiPredicate<AABB, Direction.Axis> lengthwise) {
+    private static boolean thins(VoxelShape shape, VoxelShape host) {
         for (AABB box : maximalBoxes(shape)) {
             VoxelShape rest = Shapes.join(Shapes.create(box), host, BooleanOp.ONLY_FIRST);
-            for (AABB piece : rest.toAabbs()) {
-                for (Direction.Axis axis : Direction.Axis.values()) {
-                    if (lengthwise.test(box, axis)) {
-                        continue;
-                    }
+            if (!rest.isEmpty() && !keepsWidth(box, maximalBoxes(rest))) return true;
+        }
 
-                    if (Math.abs(piece.min(axis) - box.min(axis)) > Support.EPSILON) return true;
-                    if (Math.abs(piece.max(axis) - box.max(axis)) > Support.EPSILON) return true;
-                }
+        return false;
+    }
+
+    private static boolean keepsWidth(AABB box, List<AABB> pieces) {
+        for (AABB piece : pieces) {
+            boolean whole = true;
+
+            for (Direction.Axis axis : Direction.Axis.values()) {
+                whole &= spans(box, axis) || Math.abs(piece.min(axis) - box.min(axis)) <= Support.EPSILON && Math.abs(piece.max(axis) - box.max(axis)) <= Support.EPSILON;
             }
+
+            if (whole) return true;
         }
 
         return false;
@@ -354,7 +267,7 @@ public class Blocklogging {
     public record Blocklog(VoxelShape outline, VoxelShape collision, VoxelShape support, List<AABB> open) {
     }
 
-    public record Key(BlockState state, BlockState host, Vec3 offset) {
+    public record Key(BlockState state, BlockState host, Vec3 offset, Vec3 hostOffset) {
     }
 
     public static class Occupancy {

@@ -1,6 +1,5 @@
 package dev.tazer.offgrid.client;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.tazer.offgrid.compat.Integrations;
 //? if >=1.21 {
 import dev.tazer.offgrid.compat.iris.IrisOverlayTags;
@@ -23,7 +22,7 @@ public class OverlayShaderTags {
     public void enter(OverlayGeometry.Entry entry) {
     }
 
-    public VertexConsumer tag(VertexConsumer consumer) {
+    public <T> T tag(T consumer) {
         return consumer;
     }
 

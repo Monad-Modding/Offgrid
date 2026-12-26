@@ -31,6 +31,10 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 //?}
+//? if >=26.4 {
+/*import dev.tazer.offgrid.client.OffsetQuadOutput;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+*///?}
 
 @Mod(value = Offgrid.MOD_ID, dist = Dist.CLIENT)
 public class OffgridNeoForgeClient {
@@ -39,6 +43,9 @@ public class OffgridNeoForgeClient {
         OffgridClient.init();
         //? if >=26 {
         /*BlockloggedStateModel.setFactory(NeoForgeBlockloggedStateModel::new);
+        *///?}
+        //? if >=26.4 {
+        /*OffsetQuadOutput.setExtras(OffgridNeoForgeClient::copyExtras);
         *///?}
         modBus.addListener(OffgridNeoForgeClient::onBlockColors);
         modBus.addListener(OffgridNeoForgeClient::onModifyBakingResult);
@@ -74,6 +81,12 @@ public class OffgridNeoForgeClient {
             event.addRenderer(context -> OverlayGeometry.render(context.getRegion(), origin, entries, context::getOrCreateChunkBuffer));
         }
     }
+
+    //? if >=26.4 {
+    /^private static BakedQuad copyExtras(BakedQuad moved, BakedQuad quad) {
+        return new BakedQuad(moved.position0(), moved.position1(), moved.position2(), moved.position3(), moved.packedUV0(), moved.packedUV1(), moved.packedUV2(), moved.packedUV3(), moved.direction(), moved.materialInfo(), quad.bakedNormals(), quad.bakedColors());
+    }
+    ^///?}
     *///?} else {
     private static void onBlockColors(RegisterColorHandlersEvent.Block event) {
         event.register(MixedSlabColors::getColor, OffgridBlocks.getMixedSlab());

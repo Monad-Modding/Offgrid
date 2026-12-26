@@ -28,8 +28,6 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
 
     private static final String[] DYES2 = {"white_", "light_gray_", "gray_", "black_", "brown_", "yellow_", "lime_", "green_", "cyan_", "blue_", "light_blue_", "magenta_", "pink_", "purple_", "red_", "orange_", ""};
     private static final String[] DYES = {"white", "light_gray", "gray", "black", "brown", "yellow", "lime", "green", "cyan", "blue", "light_blue", "magenta", "pink", "purple", "red", "orange"};
-    private static final String[] QUARK_DYES = {"white", "black", "yellow", "green", "blue", "violet", "indigo", "red", "orange"};
-    private static final String[] WOOD = {"oak", "spruce", "birch", "jungle", "acacia", "cherry", "dark_oak", "mangrove"};
     private static final String[] LEAF = {"oak", "spruce", "birch", "jungle", "acacia", "cherry", "dark_oak", "mangrove", "azalea", "flowering_azalea", "veiled", "ancient", "blue_blossom", "lavender_blossom", "orange_blossom", "yellow_blossom", "red_blossom"};
     private static final String[] SCONCE_WALLS = {"supplementaries:sconce_wall", "supplementaries:sconce_wall_soul", "supplementaries:sconce_wall_green", "supplementaries:sconce_wall_ender", "supplementaries:sconce_wall_glow", "supplementaries:sconce_wall_nether_brass"};
     private static final String[] WEATHERING = {"", "exposed_", "weathered_", "oxidized_", "waxed_", "waxed_exposed_", "waxed_weathered_", "waxed_oxidized_"};
@@ -48,12 +46,12 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
         //?} else {
         /*this.blocks(OffgridTags.CAN_OVERLAY, Blocks.SKELETON_SKULL, Blocks.SKELETON_WALL_SKULL, Blocks.WITHER_SKELETON_SKULL, Blocks.WITHER_SKELETON_WALL_SKULL, Blocks.ZOMBIE_HEAD, Blocks.ZOMBIE_WALL_HEAD, Blocks.CREEPER_HEAD, Blocks.CREEPER_WALL_HEAD, Blocks.PIGLIN_HEAD, Blocks.PIGLIN_WALL_HEAD, Blocks.DRAGON_HEAD, Blocks.DRAGON_WALL_HEAD);
         this.blocks(OffgridTags.CAN_OVERLAY, Blocks.SMALL_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.LARGE_AMETHYST_BUD, Blocks.AMETHYST_CLUSTER);
-        this.optionalTags(OffgridTags.CAN_OVERLAY, "c:buds", "c:clusters");
+        this.tags(OffgridTags.CAN_OVERLAY, "c:buds", "c:clusters");
         *///?}
         this.blocks(OffgridTags.CAN_OVERLAY, Blocks.SEA_PICKLE, Blocks.TURTLE_EGG, Blocks.SNIFFER_EGG, Blocks.LEVER);
         this.blocks(OffgridTags.CAN_OVERLAY, Blocks.CAKE);
         this.tags(OffgridTags.CAN_OVERLAY, BlockTags.CANDLE_CAKES);
-        this.tags(OffgridTags.CAN_OVERLAY, BlockTags.CANDLES, BlockTags.BUTTONS, BlockTags.PRESSURE_PLATES, BlockTags.WOOL_CARPETS, BlockTags.STANDING_SIGNS, BlockTags.WALL_SIGNS, BlockTags.FLOWER_POTS, BlockTags.BANNERS);
+        this.tags(OffgridTags.CAN_OVERLAY, BlockTags.CANDLES, BlockTags.BUTTONS, BlockTags.PRESSURE_PLATES, BlockTags.WOOL_CARPETS, BlockTags.STANDING_SIGNS, BlockTags.WALL_SIGNS, BlockTags.FLOWER_POTS, BlockTags.BANNERS, BlockTags.TRAPDOORS);
         //? if >=1.21.4 {
         /*this.blocks(OffgridTags.CAN_OVERLAY, Blocks.PALE_MOSS_CARPET);
         *///?}
@@ -72,6 +70,7 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
         this.tags(OffgridTags.CAN_OVERLAY, OffgridTags.CAN_BLOCKLOG);
         this.tags(OffgridTags.CAN_OVERLAY, OffgridTags.HANGS_FROM_CEILING);
         this.tags(OffgridTags.CAN_OFFSET, OffgridTags.CAN_OVERLAY);
+        this.tags(OffgridTags.CAN_OFFSET, BlockTags.BEDS);
         this.blocks(OffgridTags.CAN_OFFSET, Blocks.TRIPWIRE_HOOK, Blocks.DRAGON_EGG, Blocks.PLAYER_HEAD, Blocks.PLAYER_WALL_HEAD);
         this.tags(OffgridTags.FACING_ATTACHING, BlockTags.WALL_SIGNS);
         this.blocks(OffgridTags.FACING_ATTACHING, Blocks.WALL_TORCH, Blocks.SOUL_WALL_TORCH, Blocks.REDSTONE_WALL_TORCH);
@@ -86,7 +85,7 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
         this.tags(OffgridTags.FACING_ATTACHING, conventional("buds"), conventional("clusters"));
         //?} else {
         /*this.blocks(OffgridTags.FACING_ATTACHING, Blocks.SMALL_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.LARGE_AMETHYST_BUD, Blocks.AMETHYST_CLUSTER);
-        this.optionalTags(OffgridTags.FACING_ATTACHING, "c:buds", "c:clusters");
+        this.tags(OffgridTags.FACING_ATTACHING, "c:buds", "c:clusters");
         *///?}
         this.blocks(OffgridTags.FACING_ATTACHING, Blocks.END_ROD, Blocks.TRIPWIRE_HOOK);
         //? if >=1.21.9 {
@@ -98,8 +97,8 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
         //? if >=1.21 {
         this.tags(OffgridTags.CAN_BLOCKLOG, conventional("glass_panes"), conventional("chains"), conventional("fences"), BlockTags.FENCES, BlockTags.WALLS);
         //?} else {
-        /*this.optionalTags(OffgridTags.CAN_BLOCKLOG, "c:glass_panes", "forge:glass_panes", "forge:fences");
-        this.optionalTags(OffgridTags.CAN_OVERLAY, "create:seats", "quark:stools", "twigs:seashells", "createframed:dyed_cardboard_window_panes", "quark:posts");
+        /*this.tags(OffgridTags.CAN_BLOCKLOG, "c:glass_panes", "forge:glass_panes", "forge:fences");
+        this.tags(OffgridTags.CAN_OVERLAY, "create:seats", "quark:stools", "twigs:seashells", "createframed:dyed_cardboard_window_panes", "quark:posts");
         this.tags(OffgridTags.CAN_BLOCKLOG, BlockTags.FENCES, BlockTags.WALLS);
         this.blocks(OffgridTags.CAN_BLOCKLOG, Blocks.CHAIN);
         *///?}
@@ -115,13 +114,13 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
         this.blocks(OffgridTags.CAN_BLOCKLOG, Blocks.IRON_BARS);
         this.optional(OffgridTags.CAN_BLOCKLOG, "phantasm:crystal_glass_pane", "phantasm:void_crystal_glass_pane", "quark:paper_wall_sakura");
         this.optional(OffgridTags.CAN_BLOCKLOG, "netherdungeons:gold_chain", "createdeco:iron_bars_overlay");
-        this.optionalTags(OffgridTags.CAN_BLOCKLOG,"quark:posts", "createframed:dyed_cardboard_window_panes");
+        this.tags(OffgridTags.CAN_BLOCKLOG, "quark:posts", "createframed:dyed_cardboard_window_panes");
         this.optional(OffgridTags.CAN_BLOCKLOG, "galosphere:palladium_lattice");
         this.optional(OffgridTags.CAN_BLOCKLOG, metal("create:%_bars"));
         this.optional(OffgridTags.CAN_BLOCKLOG, metal("createdeco:%_bars"));
         this.optional(OffgridTags.CAN_BLOCKLOG, metal("createdeco:%_bars_overlay"));
         //?}
-        this.tags(OffgridTags.BLOCKLOGGABLE, BlockTags.SLABS, BlockTags.STAIRS);
+        this.tags(OffgridTags.BLOCKLOGGABLE, BlockTags.SLABS, BlockTags.STAIRS, BlockTags.TRAPDOORS);
         this.blocks(OffgridTags.BLOCKLOGGABLE, Blocks.SNOW);
         this.tags(OffgridTags.LAYERS, BlockTags.WOOL_CARPETS);
         this.blocks(OffgridTags.LAYERS, Blocks.MOSS_CARPET, Blocks.SNOW);
@@ -132,6 +131,11 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
     }
 
     private void addIntegrationTags() {
+        this.tags(OffgridTags.CAN_BLOCKLOG, "c:chimneys");
+        this.optional(OffgridTags.CAN_BLOCKLOG, "brewinandchewin:trellis", "brewinandchewin:trellis_grape");
+        this.optional(OffgridTags.NEVER_OFFGRID, "create:mechanical_harvester", "create:mechanical_plough");
+        this.optional(OffgridTags.BLOCKLOGGABLE, "nomansland:wooden_platform", "nomansland:wooden_platform_stairs", "nomansland:wooden_platform_step");
+        this.optional(OffgridTags.LAYERS, "farmersdelight:canvas_rug", "farmersdelight:half_tatami_mat");
         this.optional(OffgridTags.CAN_OFFSET, "create:analog_lever", "supplementaries:crank", "supplementaries:wind_vane", "abundant_atmosphere:mud_lamp", "caverns_and_chasms:dimmer");
         this.optional(OffgridTags.CAN_OFFSET, "supplementaries:item_shelf", "supplementaries:flower_box", "simulated:iron_handle", "simulated:copper_handle");
         this.optional(OffgridTags.CAN_OFFSET, "supplementaries:jar", "supplementaries:jar_boat", "supplementaries:cage", "supplementaries:statue", "supplementaries:lunch_basket");
@@ -145,8 +149,8 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
 
         this.blocks(OffgridTags.CAN_OVERLAY, /*Blocks.POINTED_DRIPSTONE,*/ Blocks.DAYLIGHT_DETECTOR, Blocks.BELL, /*Blocks.SCULK_SENSOR, Blocks.CALIBRATED_SCULK_SENSOR, Blocks.SCULK_SHRIEKER,*/ Blocks.CONDUIT, Blocks.RED_MUSHROOM, Blocks.BROWN_MUSHROOM, Blocks.DECORATED_POT);
         this.tags(OffgridTags.CAN_OVERLAY, BlockTags.CAMPFIRES);
-        this.optionalTags(OffgridTags.CAN_OVERLAY, "quark:stools", "twigs:seashells", "caverns_and_chasms:braziers", "quark:hedges");
-        this.optionalTags(OffgridTags.CAN_OVERLAY, "create:seats", "create:corals", "createdeco:decals",
+        this.tags(OffgridTags.CAN_OVERLAY, "quark:stools", "twigs:seashells", "caverns_and_chasms:braziers", "quark:hedges");
+        this.tags(OffgridTags.CAN_OVERLAY, "create:seats", "create:corals", "createdeco:decals",
                 "createframed:dyed_cardboard_window_panes", "createdeco:placards","create:valve_handle");
 
         this.optional(OffgridTags.CAN_OVERLAY, "create:stock_ticker", "create:package_frogport", "create:haunted_bell");
@@ -216,6 +220,7 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
 
 
         this.optional(OffgridTags.FACING_ATTACHING, "create:nixie_tube");
+        this.optional(OffgridTags.FACING_ATTACHING, "amendments:skull_candle_wall", "amendments:skull_candle_soul_wall");
         this.optional(OffgridTags.FACING_ATTACHING, "caverns_and_chasms:false_hope");
         this.optional(OffgridTags.FACING_ATTACHING, "netherdungeons:warped_creeping_vine");
         this.optional(OffgridTags.FACING_ATTACHING, "galosphere:pink_salt_lamp");
@@ -265,22 +270,6 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
         String[] ids = new String[LEAF.length];
         for (int i = 0; i < LEAF.length; i++) {
             ids[i] = format.replace("%", LEAF[i]);
-        }
-        return ids;
-    }
-
-    private static String[] quark_dyed(String format) {
-        String[] ids = new String[QUARK_DYES.length];
-        for (int i = 0; i < QUARK_DYES.length; i++) {
-            ids[i] = format.replace("%", QUARK_DYES[i]);
-        }
-        return ids;
-    }
-
-    private static String[] wood(String format) {
-        String[] ids = new String[WOOD.length];
-        for (int i = 0; i < WOOD.length; i++) {
-            ids[i] = format.replace("%", WOOD[i]);
         }
         return ids;
     }
@@ -350,7 +339,7 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
     @SafeVarargs
     private void tags(TagKey<Block> tag, TagKey<Block>... tags) {
         for (TagKey<Block> other : tags) {
-            this.entries(tag).forceAddTag(other);
+            this.entries(tag).addOptionalTag(other);
         }
     }
 
@@ -388,15 +377,15 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
         *///?}
     }
 
-    private void optionalTags(TagKey<Block> tag, String... ids) {
+    private void tags(TagKey<Block> tag, String... ids) {
         for (String id : ids) {
             //? if >=26 {
-            /*this.entries(tag).addOptionalTag(TagKey.create(Registries.BLOCK, Identifier.parse(id)));
-             *///?} else if >=1.21 {
-            this.entries(tag).addOptionalTag(ResourceLocation.tryParse(id));
+            /*this.tags(tag, TagKey.create(Registries.BLOCK, Identifier.parse(id)));
+            *///?} else if >=1.21 {
+            this.tags(tag, TagKey.create(Registries.BLOCK, ResourceLocation.parse(id)));
             //?} else {
-            /*this.entries(tag).addOptionalTag(new ResourceLocation(id));
-             *///?}
+            /*this.tags(tag, TagKey.create(Registries.BLOCK, new ResourceLocation(id)));
+            *///?}
         }
     }
 

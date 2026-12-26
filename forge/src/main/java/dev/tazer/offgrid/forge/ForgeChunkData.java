@@ -1,5 +1,6 @@
 package dev.tazer.offgrid.forge;
 
+import dev.tazer.offgrid.Offgrid;
 import dev.tazer.offgrid.world.Cell;
 import dev.tazer.offgrid.world.OffgridChunk;
 import dev.tazer.offgrid.world.Overlay;
@@ -87,7 +88,7 @@ public class ForgeChunkData implements ICapabilitySerializable<CompoundTag> {
         CompoundTag tag = new CompoundTag();
 
         if (!this.data.isEmpty()) {
-            OffgridChunk.CODEC.encodeStart(NbtOps.INSTANCE, this.data).result().ifPresent(encoded -> tag.put(KEY, encoded));
+            OffgridChunk.CODEC.encodeStart(NbtOps.INSTANCE, this.data).resultOrPartial(error -> Offgrid.LOGGER.error("Could not save chunk data: {}", error)).ifPresent(encoded -> tag.put(KEY, encoded));
         }
 
         return tag;
@@ -97,7 +98,7 @@ public class ForgeChunkData implements ICapabilitySerializable<CompoundTag> {
     public void deserializeNBT(CompoundTag tag) {
         Tag stored = tag.get(KEY);
         if (stored != null) {
-            OffgridChunk.CODEC.parse(NbtOps.INSTANCE, stored).result().ifPresent(loaded -> this.data = loaded);
+            OffgridChunk.CODEC.parse(NbtOps.INSTANCE, stored).resultOrPartial(error -> Offgrid.LOGGER.error("Could not read chunk data: {}", error)).ifPresent(loaded -> this.data = loaded);
         }
     }
 }

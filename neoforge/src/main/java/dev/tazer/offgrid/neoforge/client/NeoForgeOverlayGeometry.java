@@ -2,11 +2,11 @@
 package dev.tazer.offgrid.neoforge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.tazer.offgrid.client.ConnectionView;
 import dev.tazer.offgrid.client.OverlayGeometry;
 import dev.tazer.offgrid.client.OverlayShaderTags;
 import dev.tazer.offgrid.compat.Integrations;
 import dev.tazer.offgrid.neoforge.client.compat.snowrealmagic.SnowRealMagicOverlayRender;
-import dev.tazer.offgrid.world.Connections;
 import dev.tazer.offgrid.world.Offsets;
 import dev.tazer.offgrid.world.OverlayContext;
 import net.minecraft.client.Minecraft;
@@ -38,7 +38,7 @@ public class NeoForgeOverlayGeometry {
             BakedModel model = entry.open() == null ? original : new NeoForgeBlockloggedModel(original, entry.open());
             BlockEntity blockEntity = state.hasBlockEntity() ? entry.overlay().materialize(level, entry.host()) : null;
             ModelData initial = blockEntity == null ? ModelData.EMPTY : blockEntity.getModelData();
-            ModelData data = OverlayContext.call(level, entry.host(), entry.overlay(), () -> Connections.viewing(state, entry.host(), () -> model.getModelData(level, entry.host(), state, initial)));
+            ModelData data = OverlayContext.call(level, entry.host(), entry.overlay(), () -> model.getModelData(ConnectionView.of(level, state, entry.host()), entry.host(), state, initial));
             prepared.add(new Prepared(entry, model, data));
         }
 

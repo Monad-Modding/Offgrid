@@ -10,12 +10,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public record MovingBlockData(@Nullable BlockState first, @Nullable BlockState second, @Nullable AssembledCell cell, Stationary stationary) {
@@ -49,16 +54,46 @@ public record MovingBlockData(@Nullable BlockState first, @Nullable BlockState s
         }
     }
 
+    public static boolean travels(Level level, BlockPos carrier, BlockPos pos, BlockState state) {
+        if (!Settling.isCarried(state) || !OffgridLevel.of(level).hasRoom(carrier)) return false;
+        Vec3 offset = Offsets.at(level, pos);
+        return Settling.restsOn(level, Occupant.real(pos, state, offset == null ? Vec3.ZERO : offset), realAt(level, carrier));
+    }
+
+    public static void loadStanding(Level level, List<BlockPos> pushed) {
+        for (BlockPos pos : pushed) {
+            List<Occupant> carried = new ArrayList<>();
+            carried.add(realAt(level, pos));
+            Settling.gatherAbove(level, carried);
+
+            for (Occupant block : carried) {
+                if (block.pos().equals(pos) || block.isReal() && pushed.contains(block.pos()) || !Settling.isCarried(block.state())) {
+                    continue;
+                }
+
+                if (level instanceof ServerLevel server) {
+                    Settling.transfer(server, block, pos);
+                } else if (block.isReal()) {
+                    level.setBlock(block.pos(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_MOVE_BY_PISTON);
+                }
+            }
+        }
+    }
+
+    private static Occupant realAt(Level level, BlockPos pos) {
+        Vec3 offset = Offsets.at(level, pos);
+        return Occupant.real(pos, OffgridLevel.of(level).getRealState(pos), offset == null ? Vec3.ZERO : offset);
+    }
+
     @Nullable
     private static AssembledCell capturedCell(Level level, BlockPos source, BlockPos moving) {
         if (!(level instanceof ServerLevel serverLevel)) {
-            OffgridIndex index = OffgridIndex.of(level);
-            return index == null ? null : index.takeMovingCell(moving.asLong(), level.getGameTime());
+            return OffgridLevel.of(level).takeMovingCell(moving.asLong(), level.getGameTime());
         }
 
         AssembledCell cell = AssembledCell.assemble(serverLevel, source);
         if (cell != null && !cell.overlays().isEmpty()) {
-            Cells.sendTracking(serverLevel, source, OffgridNetwork.MOVING_CELL, new MovingCell(moving.asLong(), cell));
+            OffgridLevel.of(serverLevel).sendTracking(source, OffgridNetwork.MOVING_CELL, new MovingCell(moving.asLong(), cell));
         }
 
         return cell;
@@ -75,8 +110,10 @@ public record MovingBlockData(@Nullable BlockState first, @Nullable BlockState s
         }
 
         if (data.cell() != null && level instanceof ServerLevel serverLevel) {
-            data.cell().disassemble(serverLevel, pos, Rotation.NONE);
+            List<Overlay> landed = data.cell().disassemble(serverLevel, pos, Rotation.NONE);
             AssembledCell.reevaluate(serverLevel, List.of(pos));
+            Settling.returnHome(serverLevel, pos);
+            AssembledCell.arrive(serverLevel, Map.of(pos, landed));
         }
     }
 

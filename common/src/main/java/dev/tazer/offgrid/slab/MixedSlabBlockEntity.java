@@ -13,7 +13,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 //? if >=26 {
-/*import net.minecraft.core.HolderLookup;
+/*import net.minecraft.core.HolderGetter;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 *///?} else if >=1.20.5 {
@@ -257,7 +258,7 @@ public class MixedSlabBlockEntity extends BlockEntity {
     *///?}
 
     //? if <26 {
-    private void write(CompoundTag tag) {
+    public void writeHalves(CompoundTag tag) {
         if (this.first != null) {
             tag.put(FIRST, NbtUtils.writeBlockState(this.first));
         }
@@ -265,7 +266,10 @@ public class MixedSlabBlockEntity extends BlockEntity {
         if (this.second != null) {
             tag.put(SECOND, NbtUtils.writeBlockState(this.second));
         }
+    }
 
+    private void write(CompoundTag tag) {
+        this.writeHalves(tag);
         CompoundTag firstTag = this.saveHalfEntity(false);
         if (firstTag != null) {
             tag.put(FIRST_ENTITY, firstTag);
@@ -317,7 +321,12 @@ public class MixedSlabBlockEntity extends BlockEntity {
         }
     }
 
-    //? if >=1.20.5 {
+    //? if >=26.4 {
+    /*@Override
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        return this.saveCustomOnly(registries);
+    }
+    *///?} else if >=1.20.5 {
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return this.saveCustomOnly(registries);

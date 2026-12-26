@@ -1,0 +1,19 @@
+{
+  "values": [
+    {
+      "id": "#minecraft:wool_carpets",
+      "required": false
+    },
+    "minecraft:moss_carpet",
+    "minecraft:snow",
+    "minecraft:pale_moss_carpet",
+    {
+      "id": "farmersdelight:canvas_rug",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:half_tatami_mat",
+      "required": false
+    }
+  ]
+}

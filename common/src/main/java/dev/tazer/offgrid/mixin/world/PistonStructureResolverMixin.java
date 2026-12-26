@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.tazer.offgrid.slab.MixedSlabs;
+import dev.tazer.offgrid.world.MovingBlockData;
 import dev.tazer.offgrid.world.SlabMergeHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -57,6 +58,7 @@ public abstract class PistonStructureResolverMixin implements SlabMergeHolder {
     private BlockState offgrid$mergeSlab(Level level, BlockPos pos, Operation<BlockState> original) {
         BlockState state = original.call(level, pos);
         BlockPos from = pos.relative(this.pushDirection.getOpposite());
+        if (MovingBlockData.travels(level, from, pos, state)) return Blocks.AIR.defaultBlockState();
         if (!MixedSlabs.mergesInto(level, from, level.getBlockState(from), pos, state, this.pushDirection)) return state;
         this.offgrid$slabMerges.put(pos.immutable(), state);
 

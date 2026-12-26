@@ -2,7 +2,7 @@ package dev.tazer.offgrid.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.tazer.offgrid.network.OverlayDestruction;
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.OverlayHitResult;
 import dev.tazer.offgrid.world.SubLevelSpace;
@@ -79,7 +79,7 @@ public class OverlayCracks {
     }
 
     public static Vec3 shift(BlockPos pos, BlockState state) {
-        Vec3 offset = Offsets.of(Minecraft.getInstance().level, pos, state);
+        Vec3 offset = Offsets.shift(Minecraft.getInstance().level, pos, state);
         return offset == null ? Vec3.ZERO : offset;
     }
     *///?} else {
@@ -149,7 +149,7 @@ public class OverlayCracks {
     }
 
     private static void add(List<Crack> cracks, ClientLevel level, BlockPos host, int id, int stage) {
-        Overlay overlay = Cells.find(level, host, id);
+        Overlay overlay = OffgridLevel.of(level).getOverlay(host, id);
         if (overlay == null) return;
 
         for (int i = 0; i < cracks.size(); i++) {

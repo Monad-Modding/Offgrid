@@ -1,5 +1,6 @@
 package dev.tazer.offgrid.world;
 
+import dev.tazer.offgrid.Offgrid;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -29,15 +30,16 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
     private static final String POS_KEY = "pos";
     private static final String CELL_KEY = "cell";
     public static final Codec<AssembledCell> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            Codec.INT.optionalFieldOf("version").forGetter(cell -> Optional.of(1)),
             BlockPos.CODEC.fieldOf("origin").forGetter(AssembledCell::origin),
             Vec3.CODEC.optionalFieldOf("offset").forGetter(cell -> Optional.ofNullable(cell.offset())),
-            AssembledOverlay.CODEC.listOf().optionalFieldOf("overlays", List.of()).forGetter(AssembledCell::overlays)
-    ).apply(instance, (origin, offset, overlays) -> new AssembledCell(origin, offset.orElse(null), overlays)));
+            OffgridChunk.lenient(AssembledOverlay.CODEC, "moving overlay").optionalFieldOf("overlays", List.of()).forGetter(AssembledCell::overlays)
+    ).apply(instance, (version, origin, offset, overlays) -> new AssembledCell(origin, offset.orElse(null), overlays)));
 
     public static List<AssembledCell> assemble(ServerLevel level, Iterable<BlockPos> positions) {
         List<AssembledCell> assembled = new ArrayList<>();
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index == null || index.isEmpty()) return assembled;
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (offgrid.isEmpty()) return assembled;
 
         for (BlockPos pos : positions) {
             AssembledCell cell = assemble(level, pos);
@@ -77,8 +79,8 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
 
     public static Held held(ServerLevel level, Collection<BlockPos> positions) {
         Held held = new Held(new LinkedHashMap<>(), new LinkedHashSet<>());
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index == null || index.isEmpty()) return held;
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (offgrid.isEmpty()) return held;
         Set<BlockPos> carriers = new HashSet<>();
 
         for (BlockPos pos : positions) {
@@ -124,7 +126,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
                 continue;
             }
 
-            List<Overlay> overlays = Cells.overlays(level, pos);
+            List<Overlay> overlays = OffgridLevel.of(level).getOverlays(pos);
             if (!overlays.isEmpty()) {
                 held.overlays().put(pos.immutable(), new ArrayList<>(overlays));
             }
@@ -135,12 +137,13 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
 
     private static void gather(ServerLevel level, BlockPos pos, Set<BlockPos> carriers, Held held, ArrayDeque<BlockPos> frontier) {
         if (carriers.contains(pos)) return;
-        Cell cell = Cells.get(level, pos);
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        Cell cell = offgrid.getCell(pos);
         if (cell == null || cell.isEmpty()) return;
         BlockPos key = pos.immutable();
 
         if (cell.offset() != null) {
-            BlockState state = Cells.realState(level, key);
+            BlockState state = offgrid.getRealState(key);
             if (!state.isAir() && rests(level, key, state, cell.offset(), null, carriers, held)) {
                 carriers.add(key);
                 held.blocks().add(key);
@@ -176,7 +179,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
     private static boolean rests(ServerLevel level, BlockPos pos, BlockState state, Vec3 offset, @Nullable Overlay existing, Set<BlockPos> carriers, Held held) {
         if (Overlays.isZero(offset) && Blocklogging.canBlocklog(state)) return false;
 
-        for (Support.Contact contact : Overlays.contacts(level, pos, state, offset, existing)) {
+        for (Support.Contact contact : Overlays.contacts(level, new Occupant(pos, state, offset, existing))) {
             BlockPos cell = contact.cell();
             if (carriers.contains(cell)) return true;
             List<Overlay> taken = held.overlays().get(cell);
@@ -204,8 +207,9 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
     }
 
     public static void clear(ServerLevel level, Collection<BlockPos> positions) {
+        OffgridLevel offgrid = OffgridLevel.of(level);
         for (BlockPos pos : positions) {
-            Cell cell = Cells.get(level, pos);
+            Cell cell = offgrid.getCell(pos);
             if (cell == null || cell.isEmpty()) {
                 continue;
             }
@@ -214,15 +218,16 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
                 overlay.discardBlockEntity();
             }
 
-            Cells.update(level, pos, existing -> Cell.EMPTY);
+            offgrid.update(pos, existing -> Cell.EMPTY);
         }
     }
 
     @Nullable
     private static AssembledCell assemble(ServerLevel level, BlockPos pos, Predicate<Overlay> carried, boolean whole) {
-        Cell cell = Cells.get(level, pos);
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        Cell cell = offgrid.getCell(pos);
         if (cell == null || cell.isEmpty()) return null;
-        OffgridChunk data = Cells.data(level, pos, false);
+        OffgridChunk data = offgrid.getData(pos);
         List<AssembledOverlay> overlays = new ArrayList<>(cell.overlays().size());
         List<Overlay> left = new ArrayList<>();
 
@@ -241,7 +246,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
         }
 
         if (overlays.isEmpty() && !whole) return null;
-        Cells.update(level, pos, existing -> whole ? Cell.EMPTY : Cell.of(existing.offset(), left));
+        offgrid.update(pos, existing -> whole ? Cell.EMPTY : Cell.of(existing.offset(), left));
 
         return new AssembledCell(pos.immutable(), whole ? cell.offset() : null, overlays);
     }
@@ -258,7 +263,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
 
     @Nullable
     public static AssembledCell copy(Level level, BlockPos pos, BlockPos origin) {
-        Cell cell = Cells.get(level, pos);
+        Cell cell = OffgridLevel.of(level).getCell(pos);
         if (cell == null || cell.isEmpty()) return null;
         List<AssembledOverlay> overlays = new ArrayList<>(cell.overlays().size());
         for (Overlay overlay : cell.overlays()) {
@@ -278,11 +283,12 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
     }
 
     public List<Overlay> land(ServerLevel level, BlockPos target, UnaryOperator<BlockState> states, UnaryOperator<Vec3> offsets, boolean replace) {
-        OffgridChunk data = Cells.data(level, target, true);
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        OffgridChunk data = offgrid.getOrCreateData(target);
         if (data == null) return List.of();
 
         if (replace) {
-            for (Overlay existing : Cells.overlays(level, target)) {
+            for (Overlay existing : offgrid.getOverlays(target)) {
                 existing.discardBlockEntity();
             }
         }
@@ -296,7 +302,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
         }
 
         Vec3 offset = this.offset == null ? null : offsets.apply(this.offset);
-        Cells.update(level, target, cell -> {
+        offgrid.update(target, cell -> {
             List<Overlay> merged = new ArrayList<>((replace ? 0 : cell.overlays().size()) + landed.size());
 
             if (!replace) {
@@ -329,6 +335,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
 
     public static void landAll(ServerLevel level, Map<BlockPos, AssembledCell> cells, Collection<BlockPos> moved, UnaryOperator<BlockPos> positions, UnaryOperator<BlockState> states, UnaryOperator<Vec3> offsets) {
         Set<BlockPos> targets = new LinkedHashSet<>();
+        Map<BlockPos, List<Overlay>> landed = new LinkedHashMap<>();
 
         for (BlockPos pos : moved) {
             targets.add(positions.apply(pos));
@@ -336,16 +343,36 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
 
         for (Map.Entry<BlockPos, AssembledCell> entry : cells.entrySet()) {
             BlockPos target = positions.apply(entry.getKey());
-            entry.getValue().land(level, target, states, offsets, false);
+            landed.put(target, entry.getValue().land(level, target, states, offsets, false));
             targets.add(target);
         }
 
         reevaluate(level, targets);
+        arrive(level, landed);
+    }
+
+    public static void arrive(ServerLevel level, Map<BlockPos, List<Overlay>> landed) {
+        OffgridLevel offgrid = OffgridLevel.of(level);
+
+        for (Map.Entry<BlockPos, List<Overlay>> entry : landed.entrySet()) {
+            BlockPos pos = entry.getKey();
+            Vec3 offset = Offsets.at(level, pos);
+            if (offset != null) {
+                Signals.updateRelocated(level, pos, offgrid.getRealState(pos), offset);
+            }
+
+            for (Overlay overlay : entry.getValue()) {
+                Overlay current = offgrid.getOverlay(pos, overlay.getId());
+                if (current != null) {
+                    Overlays.appear(level, pos, current);
+                }
+            }
+        }
     }
 
     public static void reevaluate(ServerLevel level, Collection<BlockPos> positions) {
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index == null || index.isEmpty()) return;
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (offgrid.isEmpty()) return;
         Set<BlockPos> around = new LinkedHashSet<>();
 
         for (BlockPos pos : positions) {
@@ -361,9 +388,9 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
         }
 
         for (BlockPos pos : around) {
-            Cell cell = Cells.get(level, pos);
+            Cell cell = offgrid.getCell(pos);
             if (cell != null && !cell.isEmpty()) {
-                Cells.sync(level, pos);
+                offgrid.sync(pos);
             }
         }
     }
@@ -373,7 +400,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
         ListTag list = new ListTag();
 
         for (Map.Entry<BlockPos, AssembledCell> entry : cells.entrySet()) {
-            CODEC.encodeStart(NbtOps.INSTANCE, entry.getValue()).result().ifPresent(encoded -> {
+            CODEC.encodeStart(NbtOps.INSTANCE, entry.getValue()).resultOrPartial(error -> Offgrid.LOGGER.error("Could not save carried cell: {}", error)).ifPresent(encoded -> {
                 CompoundTag cell = new CompoundTag();
                 cell.putLong(POS_KEY, entry.getKey().asLong());
                 cell.put(CELL_KEY, encoded);
@@ -391,7 +418,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
             for (Tag entry : list) {
                 if (entry instanceof CompoundTag cell) {
                     BlockPos local = BlockPos.of(cell.getLong(POS_KEY));
-                    CODEC.parse(NbtOps.INSTANCE, cell.get(CELL_KEY)).result().ifPresent(parsed -> into.put(local, parsed));
+                    CODEC.parse(NbtOps.INSTANCE, cell.get(CELL_KEY)).resultOrPartial(error -> Offgrid.LOGGER.error("Dropping unreadable carried cell: {}", error)).ifPresent(parsed -> into.put(local, parsed));
                 }
             }
         }
@@ -400,7 +427,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
 
     public static void write(FriendlyByteBuf buf, AssembledCell cell) {
         CompoundTag tag = new CompoundTag();
-        CODEC.encodeStart(NbtOps.INSTANCE, cell).result().ifPresent(encoded -> tag.put(CELL_KEY, encoded));
+        CODEC.encodeStart(NbtOps.INSTANCE, cell).resultOrPartial(error -> Offgrid.LOGGER.error("Could not send moving cell: {}", error)).ifPresent(encoded -> tag.put(CELL_KEY, encoded));
         buf.writeNbt(tag);
     }
 
@@ -408,7 +435,7 @@ public record AssembledCell(BlockPos origin, @Nullable Vec3 offset, List<Assembl
     public static AssembledCell read(FriendlyByteBuf buf) {
         CompoundTag tag = buf.readNbt();
         if (tag == null || !tag.contains(CELL_KEY)) return null;
-        return CODEC.parse(NbtOps.INSTANCE, tag.get(CELL_KEY)).result().orElse(null);
+        return CODEC.parse(NbtOps.INSTANCE, tag.get(CELL_KEY)).resultOrPartial(error -> Offgrid.LOGGER.error("Could not read moving cell: {}", error)).orElse(null);
     }
 
     public static Vec3 mirror(Vec3 offset, Mirror mirror) {

@@ -15,11 +15,12 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 public class ClientCells {
 
-    private static final List<Consumer<BlockPos>> DIRTY_LISTENERS = new ArrayList<>();
+    private static final List<Consumer<BlockPos>> DIRTY_LISTENERS = new CopyOnWriteArrayList<>();
 
     public static void addDirtyListener(Consumer<BlockPos> listener) {
         DIRTY_LISTENERS.add(listener);
@@ -58,10 +59,7 @@ public class ClientCells {
         }
 
         data.replaceAll(cells);
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index != null) {
-            index.track(key, data);
-        }
+        OffgridLevel.of(level).track(chunk);
 
         for (long pos : cells.keySet()) {
             refresh(level, BlockPos.of(pos), previous.get(pos), cells.get(pos));
@@ -72,7 +70,8 @@ public class ClientCells {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
         BlockPos pos = BlockPos.of(packet.cell().pos());
-        Cell previous = Cells.get(level, pos);
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        Cell previous = offgrid.getCell(pos);
         if (previous != null) {
             for (int id : packet.broken()) {
                 Overlay broken = previous.find(id);
@@ -83,14 +82,14 @@ public class ClientCells {
         }
 
         Cell rebuilt = rebuild(level, packet.cell(), previous);
-        Cells.updateSilently(level, pos, cell -> rebuilt);
+        offgrid.updateSilently(pos, cell -> rebuilt);
     }
 
     public static void applyEvent(OverlayEvent packet) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
         BlockPos pos = BlockPos.of(packet.pos());
-        Overlay overlay = Cells.find(level, pos, packet.id());
+        Overlay overlay = OffgridLevel.of(level).getOverlay(pos, packet.id());
         if (overlay != null) {
             OverlayContext.run(level, pos, overlay, () -> overlay.getState().triggerEvent(level, pos, packet.type(), packet.param()));
         }
@@ -142,9 +141,8 @@ public class ClientCells {
 
     public static void applyMovingCell(MovingCell packet) {
         ClientLevel level = Minecraft.getInstance().level;
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index != null && packet.cell() != null) {
-            index.putMovingCell(packet.pos(), packet.cell(), level.getGameTime());
+        if (level != null && packet.cell() != null) {
+            OffgridLevel.of(level).putMovingCell(packet.pos(), packet.cell(), level.getGameTime());
         }
     }
 }

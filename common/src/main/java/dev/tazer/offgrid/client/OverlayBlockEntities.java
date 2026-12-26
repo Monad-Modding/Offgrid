@@ -2,7 +2,7 @@ package dev.tazer.offgrid.client;
 
 import dev.tazer.offgrid.world.Cell;
 import dev.tazer.offgrid.world.OffgridChunk;
-import dev.tazer.offgrid.world.OffgridIndex;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.OverlayContext;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 *///?} else {
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.tazer.offgrid.world.Offsets;
+import dev.tazer.offgrid.world.OverlayBlockEntity;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -44,12 +46,13 @@ public class OverlayBlockEntities {
         OFFSETS.clear();
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
-        OffgridIndex index = OffgridIndex.of(level);
-        if (level == null || index == null || index.isEmpty()) return;
+        if (level == null) return;
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (offgrid.isEmpty()) return;
         BlockEntityRenderDispatcher dispatcher = minecraft.getBlockEntityRenderDispatcher();
         Vec3 camera = minecraft.gameRenderer.getMainCamera().position();
 
-        for (Long2ObjectMap.Entry<OffgridChunk> chunkEntry : index.getChunks().long2ObjectEntrySet()) {
+        for (Long2ObjectMap.Entry<OffgridChunk> chunkEntry : offgrid.getChunks().long2ObjectEntrySet()) {
             if (!withinRange(minecraft, camera, chunkEntry.getLongKey())) {
                 continue;
             }
@@ -97,11 +100,12 @@ public class OverlayBlockEntities {
     public static void render(PoseStack poseStack, Vec3 camera, MultiBufferSource buffers, @Nullable Frustum frustum, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
-        OffgridIndex index = OffgridIndex.of(level);
-        if (level == null || index == null || index.isEmpty()) return;
+        if (level == null) return;
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (offgrid.isEmpty()) return;
         BlockEntityRenderDispatcher dispatcher = minecraft.getBlockEntityRenderDispatcher();
 
-        for (Long2ObjectMap.Entry<OffgridChunk> chunkEntry : index.getChunks().long2ObjectEntrySet()) {
+        for (Long2ObjectMap.Entry<OffgridChunk> chunkEntry : offgrid.getChunks().long2ObjectEntrySet()) {
             long chunk = chunkEntry.getLongKey();
             boolean subLevel = SubLevelView.contains(new BlockPos(SectionPos.sectionToBlockCoord(ChunkPos.getX(chunk), 8), 0, SectionPos.sectionToBlockCoord(ChunkPos.getZ(chunk), 8)));
             if (!subLevel && !withinRange(minecraft, camera, chunk)) {
@@ -149,6 +153,13 @@ public class OverlayBlockEntities {
     }
     //?}
 
+    //? if <26 {
+    public static boolean isMoved(BlockEntity blockEntity) {
+        if (((OverlayBlockEntity) blockEntity).offgrid$getOverlay() != null) return true;
+        return Offsets.of(blockEntity.getLevel(), blockEntity.getBlockPos(), blockEntity.getBlockState()) != null;
+    }
+
+    //?}
     private static boolean withinRange(Minecraft minecraft, Vec3 camera, long chunk) {
         double range = Math.min(128.0, minecraft.options.getEffectiveRenderDistance() * 16.0) + 16.0;
         double dx = SectionPos.sectionToBlockCoord(ChunkPos.getX(chunk), 8) - camera.x;

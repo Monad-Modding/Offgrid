@@ -61,8 +61,4 @@ public record Cell(@Nullable Vec3 offset, List<Overlay> overlays, int light) {
 
         return of(this.offset, next);
     }
-
-    public Cell relit() {
-        return of(this.offset, this.overlays);
-    }
 }

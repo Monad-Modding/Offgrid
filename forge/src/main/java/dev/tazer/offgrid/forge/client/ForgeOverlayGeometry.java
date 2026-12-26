@@ -2,11 +2,11 @@ package dev.tazer.offgrid.forge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.tazer.offgrid.client.ConnectionView;
 import dev.tazer.offgrid.client.OverlayGeometry;
 import dev.tazer.offgrid.client.OverlayShaderTags;
 import dev.tazer.offgrid.compat.Integrations;
 import dev.tazer.offgrid.forge.compat.oculus.OculusOverlayTags;
-import dev.tazer.offgrid.world.Connections;
 import dev.tazer.offgrid.world.Offsets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
@@ -46,7 +46,7 @@ public class ForgeOverlayGeometry {
                 entry.view(() -> {
                     BlockEntity blockEntity = entry.overlay().getBlockEntity();
                     ModelData initial = blockEntity == null ? ModelData.EMPTY : blockEntity.getModelData();
-                    ModelData data = Connections.viewing(state, entry.host(), () -> model.getModelData(region, entry.host(), state, initial));
+                    ModelData data = model.getModelData(ConnectionView.of(region, state, entry.host()), entry.host(), state, initial);
                     for (RenderType type : model.getRenderTypes(state, random, data)) {
                         poseStack.pushPose();
                         poseStack.translate(entry.x(origin), entry.y(origin), entry.z(origin));

@@ -1,6 +1,5 @@
 package dev.tazer.offgrid.forge.compat.oculus;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.tazer.offgrid.client.OverlayGeometry;
 import dev.tazer.offgrid.client.OverlayShaderTags;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -36,7 +35,7 @@ public class OculusOverlayTags extends OverlayShaderTags {
     }
 
     @Override
-    public VertexConsumer tag(VertexConsumer consumer) {
+    public <T> T tag(T consumer) {
         if (this.active && consumer instanceof BlockSensitiveBufferBuilder builder && !this.touched.contains(builder)) {
             builder.beginBlock(this.blockId, (short) -1, this.localX, this.localY, this.localZ);
             this.touched.add(builder);

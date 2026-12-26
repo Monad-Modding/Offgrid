@@ -8,9 +8,8 @@ import dev.tazer.offgrid.client.OverlayBlockEntities;
 import dev.tazer.offgrid.client.OverlayOutline;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.extract.LevelExtractor;
-import net.minecraft.client.renderer.state.level.BlockBreakingRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
@@ -37,9 +36,9 @@ public abstract class LevelExtractorMixin {
         return overlay == null ? original.call(state, level, pos, context) : overlay;
     }
 
-    @WrapOperation(method = "extractBlockDestroyAnimation", at = @At(value = "NEW", target = "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Lnet/minecraft/client/renderer/state/level/BlockBreakingRenderState;"))
-    private BlockBreakingRenderState offgrid$crackOneHalf(BlockPos pos, BlockState state, int progress, Operation<BlockBreakingRenderState> original) {
-        return original.call(pos, MixedSlabCracks.half(state, Minecraft.getInstance().level, pos), progress);
+    @WrapOperation(method = "extractBlockDestroyAnimation", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"))
+    private BlockState offgrid$crackOneHalf(ClientLevel level, BlockPos pos, Operation<BlockState> original) {
+        return MixedSlabCracks.half(original.call(level, pos), level, pos);
     }
 
     @Inject(method = "extract", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/extract/LevelExtractor;extractVisibleBlockEntities", shift = At.Shift.AFTER))

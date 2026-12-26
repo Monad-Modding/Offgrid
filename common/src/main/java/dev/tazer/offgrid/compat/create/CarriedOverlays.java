@@ -6,6 +6,7 @@ import dev.tazer.offgrid.network.OffgridNetwork;
 import dev.tazer.offgrid.network.UseCarriedOverlay;
 import dev.tazer.offgrid.world.AssembledCell;
 import dev.tazer.offgrid.world.Blocklogging;
+import dev.tazer.offgrid.world.Offsets;
 import dev.tazer.offgrid.world.Players;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,7 +39,7 @@ public class CarriedOverlays {
             BlockPos local = entry.getKey();
             List<AssembledCell.AssembledOverlay> overlays = entry.getValue().overlays();
             for (int i = 0; i < overlays.size(); i++) {
-                VoxelShape shape = outline(overlays.get(i), hosts.get(local));
+                VoxelShape shape = outline(overlays.get(i), local, hosts.get(local));
                 BlockHitResult hit = shape.isEmpty() ? null : shape.clip(localFrom, localTo, local);
                 if (hit == null) {
                     continue;
@@ -101,8 +102,8 @@ public class CarriedOverlays {
         }
     }
 
-    private static VoxelShape outline(AssembledCell.AssembledOverlay overlay, @Nullable BlockState host) {
-        Blocklogging.Blocklog cut = host == null ? null : Blocklogging.of(overlay.state(), host, overlay.offset());
+    private static VoxelShape outline(AssembledCell.AssembledOverlay overlay, BlockPos pos, @Nullable BlockState host) {
+        Blocklogging.Blocklog cut = host == null ? null : Blocklogging.of(overlay.state(), host, overlay.offset(), Offsets.ofHitbox(EmptyBlockGetter.INSTANCE, pos, host));
         if (cut != null) return cut.outline();
         VoxelShape shape = overlay.state().getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
         return shape.isEmpty() ? shape : shape.move(overlay.offset().x, overlay.offset().y, overlay.offset().z);

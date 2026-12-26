@@ -2,8 +2,13 @@ package dev.tazer.offgrid.world;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+//? if >=26.3 {
+/*import net.minecraft.tags.BlockTags;
+*///?}
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
@@ -27,7 +32,7 @@ public class OverlayFluids {
             if (changed != null && changedFluid != null && cell.equals(changed)) {
                 here = changedFluid;
             } else if (level.hasChunkAt(cell)) {
-                here = Cells.realState(level, cell).getFluidState();
+                here = OffgridLevel.of(level).getRealState(cell).getFluidState();
             } else {
                 continue;
             }
@@ -41,21 +46,39 @@ public class OverlayFluids {
     }
 
     public static boolean holds(BlockState state, FluidState fluid) {
+        //? if >=26.4 {
+        /*return fluid.isEmpty() || state.getFluidState().is(fluid.getType());
+        *///?} else {
         return fluid.isEmpty() || state.getFluidState().getType().isSame(fluid.getType());
+        //?}
+    }
+
+    public static boolean washesAway(BlockState state) {
+        //? if >=26.3 {
+        /*return !(state.getBlock() instanceof LiquidBlockContainer) && state.is(BlockTags.WASHED_AWAY_BY_FLUIDS);
+        *///?} else {
+        return !(state.getBlock() instanceof LiquidBlockContainer) && !state.blocksMotion();
+        //?}
+    }
+
+    public static boolean flowsPast(BlockGetter getter, BlockPos pos) {
+        return getter instanceof Level level && Offsets.at(level, pos) != null && Overlays.canMakeRoom(level, pos, Blocks.WATER.defaultBlockState(), Vec3.ZERO);
     }
 
     public static void settle(ServerLevel level, BlockPos host, Overlay overlay, FluidState fluid) {
         BlockState state = overlay.getState();
         if (holds(state, fluid)) return;
         OverlayContext.run(level, host, overlay, () -> {
-            //? if >=1.20.2 {
+            //? if >=26.4 {
+            /*boolean contains = state.getBlock() instanceof LiquidBlockContainer container && container.canPlaceLiquid(null, level, host, state, fluid);
+            *///?} else if >=1.20.2 {
             boolean contains = state.getBlock() instanceof LiquidBlockContainer container && container.canPlaceLiquid(null, level, host, state, fluid.getType());
             //?} else {
             /*boolean contains = state.getBlock() instanceof LiquidBlockContainer container && container.canPlaceLiquid(level, host, state, fluid.getType());
             *///?}
             if (contains) {
                 ((LiquidBlockContainer) state.getBlock()).placeLiquid(level, host, state, fluid);
-            } else {
+            } else if (washesAway(state)) {
                 level.destroyBlock(host, true);
             }
         });

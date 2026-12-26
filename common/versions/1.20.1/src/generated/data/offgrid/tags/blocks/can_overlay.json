@@ -41,18 +41,55 @@
     "minecraft:sniffer_egg",
     "minecraft:lever",
     "minecraft:cake",
-    "#minecraft:candle_cakes",
-    "#minecraft:candles",
-    "#minecraft:buttons",
-    "#minecraft:pressure_plates",
-    "#minecraft:wool_carpets",
-    "#minecraft:standing_signs",
-    "#minecraft:wall_signs",
-    "#minecraft:flower_pots",
-    "#minecraft:banners",
+    {
+      "id": "#minecraft:candle_cakes",
+      "required": false
+    },
+    {
+      "id": "#minecraft:candles",
+      "required": false
+    },
+    {
+      "id": "#minecraft:buttons",
+      "required": false
+    },
+    {
+      "id": "#minecraft:pressure_plates",
+      "required": false
+    },
+    {
+      "id": "#minecraft:wool_carpets",
+      "required": false
+    },
+    {
+      "id": "#minecraft:standing_signs",
+      "required": false
+    },
+    {
+      "id": "#minecraft:wall_signs",
+      "required": false
+    },
+    {
+      "id": "#minecraft:flower_pots",
+      "required": false
+    },
+    {
+      "id": "#minecraft:banners",
+      "required": false
+    },
+    {
+      "id": "#minecraft:trapdoors",
+      "required": false
+    },
     "minecraft:lightning_rod",
-    "#offgrid:can_blocklog",
-    "#offgrid:hangs_from_ceiling",
+    {
+      "id": "#offgrid:can_blocklog",
+      "required": false
+    },
+    {
+      "id": "#offgrid:hangs_from_ceiling",
+      "required": false
+    },
     {
       "id": "#create:seats",
       "required": false
@@ -79,7 +116,10 @@
     "minecraft:red_mushroom",
     "minecraft:brown_mushroom",
     "minecraft:decorated_pot",
-    "#minecraft:campfires",
+    {
+      "id": "#minecraft:campfires",
+      "required": false
+    },
     {
       "id": "#quark:stools",
       "required": false

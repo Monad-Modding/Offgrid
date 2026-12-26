@@ -46,11 +46,13 @@ dependencies {
     integration("kiwi")?.let { modCompileOnly("maven.modrinth:kiwi:$it") { isTransitive = false } }
     integration("gallery")?.let { modCompileOnly("maven.modrinth:gallery:$it") { isTransitive = false } }
     integration("create")?.let { modCompileOnly("maven.modrinth:create:$it") { isTransitive = false } }
+    integration("flywheel")?.let { modCompileOnly("dev.engine-room.flywheel:flywheel-forge-$mcVersion:$it") { isTransitive = false } }
     integration("quark")?.let { modCompileOnly("maven.modrinth:quark:$it") { isTransitive = false } }
     integration("zeta")?.let { modCompileOnly("maven.modrinth:zeta:$it") { isTransitive = false } }
     integration("additionalplacements")?.let { modCompileOnly("maven.modrinth:additional-placements:$it") { isTransitive = false } }
     integration("resourcefullib")?.let { modCompileOnly("maven.modrinth:resourceful-lib:$it") { isTransitive = false } }
     integration("embeddium")?.let { modCompileOnly("maven.modrinth:embeddium:$it") { isTransitive = false } }
+    integration("fastitemframes")?.let { modCompileOnly("maven.modrinth:fast-item-frames:$it") { isTransitive = false } }
     integration("jade")?.let { modCompileOnly("maven.modrinth:jade:$it") { isTransitive = false } }
     integration("starlight")?.let { modCompileOnly("maven.modrinth:starlight-forge:$it") { isTransitive = false } }
     integration("oculus")?.let { modCompileOnly("maven.modrinth:oculus:$it") { isTransitive = false } }

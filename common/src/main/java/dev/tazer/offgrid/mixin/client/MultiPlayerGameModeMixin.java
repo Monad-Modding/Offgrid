@@ -73,7 +73,7 @@ public abstract class MultiPlayerGameModeMixin {
     *///?}
     @WrapMethod(method = "performUseItemOn")
     private InteractionResult offgrid$transactUse(LocalPlayer player, InteractionHand hand, BlockHitResult hit, Operation<InteractionResult> original) {
-        return Transaction.run(player, () -> original.call(player, hand, hit));
+        return Transaction.run(player, this.minecraft.level, hit.getBlockPos(), () -> original.call(player, hand, hit));
     }
 
     @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)

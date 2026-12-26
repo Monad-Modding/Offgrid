@@ -2,6 +2,10 @@ plugins {
     id("offgrid.base")
 }
 
+tasks.named<JavaCompile>("compileJava") {
+    exclude(loaderOnlySources)
+}
+
 val commonJava = configurations.consumable("commonJava") {
     attributes {
         attribute(Category.CATEGORY_ATTRIBUTE, objects.named(COMMON_CATEGORY))

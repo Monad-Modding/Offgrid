@@ -6,8 +6,8 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.tazer.offgrid.client.ConnectionView;
 import dev.tazer.offgrid.forge.client.ForgeOverlayGeometry;
-import dev.tazer.offgrid.world.Connections;
 import net.minecraft.client.renderer.ChunkBufferBuilderPack;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
@@ -42,6 +42,6 @@ public abstract class RebuildTaskMixin {
 
     @WrapOperation(method = "compile", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/model/BakedModel;getModelData(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraftforge/client/model/data/ModelData;)Lnet/minecraftforge/client/model/data/ModelData;", remap = false))
     private ModelData offgrid$viewLoggedConnectors(BakedModel model, BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data, Operation<ModelData> original) {
-        return Connections.viewing(state, pos, () -> original.call(model, level, pos, state, data));
+        return original.call(model, ConnectionView.of(level, state, pos), pos, state, data);
     }
 }

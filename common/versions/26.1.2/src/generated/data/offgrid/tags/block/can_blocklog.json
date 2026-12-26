@@ -1,13 +1,37 @@
 {
   "values": [
-    "#c:glass_panes",
-    "#c:chains",
-    "#c:fences",
-    "#minecraft:fences",
-    "#minecraft:walls",
-    "#c:bars",
-    "#minecraft:bars",
-    "#minecraft:chains",
+    {
+      "id": "#c:glass_panes",
+      "required": false
+    },
+    {
+      "id": "#c:chains",
+      "required": false
+    },
+    {
+      "id": "#c:fences",
+      "required": false
+    },
+    {
+      "id": "#minecraft:fences",
+      "required": false
+    },
+    {
+      "id": "#minecraft:walls",
+      "required": false
+    },
+    {
+      "id": "#c:bars",
+      "required": false
+    },
+    {
+      "id": "#minecraft:bars",
+      "required": false
+    },
+    {
+      "id": "#minecraft:chains",
+      "required": false
+    },
     {
       "id": "phantasm:crystal_glass_pane",
       "required": false
@@ -86,6 +110,18 @@
     },
     {
       "id": "createdeco:industrial_iron_bars_overlay",
+      "required": false
+    },
+    {
+      "id": "#c:chimneys",
+      "required": false
+    },
+    {
+      "id": "brewinandchewin:trellis",
+      "required": false
+    },
+    {
+      "id": "brewinandchewin:trellis_grape",
       "required": false
     },
     {

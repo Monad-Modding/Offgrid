@@ -17,6 +17,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+//? if >=26.4 {
+/^import net.fabricmc.fabric.impl.client.indigo.renderer.render.TerrainAltModelBlockRendererImpl;
+^///?}
 
 @Pseudo
 @IfModPresent("fabric-renderer-indigo")
@@ -28,8 +31,11 @@ public abstract class AltModelBlockRendererImplMixin {
 
     @ModifyExpressionValue(method = "tesselateBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"))
     private Vec3 offgrid$offsetBlock(Vec3 original, @Local(argsOnly = true) BlockAndTintGetter level, @Local(argsOnly = true) BlockPos pos, @Local(argsOnly = true) BlockState state) {
+        //? if >=26.4 {
+        /^if ((Object) this instanceof TerrainAltModelBlockRendererImpl) return original;
+        ^///?}
         if (Offsets.isSuppressed()) return original;
-        Vec3 offset = Offsets.of(level, pos, state);
+        Vec3 offset = Offsets.shift(level, pos, state);
         return offset == null ? original : original.add(offset);
     }
 

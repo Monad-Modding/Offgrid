@@ -2,8 +2,8 @@
 /*package dev.tazer.offgrid.mixin.client.render;
 
 import dev.tazer.offgrid.world.BlockEntities;
-import dev.tazer.offgrid.world.OffgridIndex;
-import dev.tazer.offgrid.world.OffgridIndexHolder;
+import dev.tazer.offgrid.world.OffgridLevel;
+import dev.tazer.offgrid.world.OffgridLevelHolder;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.core.BlockPos;
@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(RenderSectionRegion.class)
-public abstract class RenderSectionRegionMixin implements OffgridIndexHolder {
+public abstract class RenderSectionRegionMixin implements OffgridLevelHolder {
 
     @Shadow
     @Final
@@ -25,8 +25,8 @@ public abstract class RenderSectionRegionMixin implements OffgridIndexHolder {
 
     @Override
     @Nullable
-    public OffgridIndex offgrid$getIndex() {
-        return OffgridIndex.of(this.level);
+    public OffgridLevel offgrid$getOffgridLevel() {
+        return OffgridLevel.find(this.level);
     }
 
     @Inject(method = "getBlockEntity", at = @At("HEAD"), cancellable = true)

@@ -15,14 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Level.class)
-public abstract class LevelMixin implements OffgridIndexHolder {
+public abstract class LevelMixin implements OffgridLevelHolder {
 
     @Unique
-    private final OffgridIndex offgrid$index = new OffgridIndex();
+    private final OffgridLevel offgrid$offgridLevel = new OffgridLevel((Level) (Object) this);
 
     @Override
-    public OffgridIndex offgrid$getIndex() {
-        return this.offgrid$index;
+    public OffgridLevel offgrid$getOffgridLevel() {
+        return this.offgrid$offgridLevel;
     }
 
     @Inject(method = "getBlockState", at = @At("HEAD"), cancellable = true)
@@ -33,15 +33,10 @@ public abstract class LevelMixin implements OffgridIndexHolder {
             return;
         }
 
-        BlockState viewed = Connections.viewedAt((Level) (Object) this, pos);
+        BlockState half = MixedSlabs.viewedHalf(pos);
+        BlockState viewed = half == null ? Connections.viewedAt((Level) (Object) this, pos) : half;
         if (viewed != null) {
             cir.setReturnValue(viewed);
-            return;
-        }
-
-        BlockState half = MixedSlabs.viewedHalf(pos);
-        if (half != null) {
-            cir.setReturnValue(half);
         }
     }
 
@@ -64,6 +59,12 @@ public abstract class LevelMixin implements OffgridIndexHolder {
 
         if (Overlays.refusesChange(level, pos, state)) {
             cir.setReturnValue(false);
+            return;
+        }
+
+        BlockState allowed = Overlays.swing(level, pos, state);
+        if (allowed != state) {
+            cir.setReturnValue(level.setBlock(pos, allowed, flags, recursionLeft));
         }
     }
 

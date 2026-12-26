@@ -9,6 +9,9 @@ import dev.tazer.offgrid.world.Blocklogging;
 public class Integrations {
 
     public static final String CLUTTER_NO_MORE = "clutternomore";
+    public static final String CREATE = "create";
+    public static final String FAST_ITEM_FRAMES = "fastitemframes";
+    public static final String FLYWHEEL = "flywheel";
     public static final String SABLE = "sable";
     public static final String QUARK = "quark";
     public static final String ADDITIONAL_PLACEMENTS = "additionalplacements";
@@ -26,7 +29,6 @@ public class Integrations {
         if (Services.PLATFORM.isModLoaded(CLUTTER_NO_MORE)) {
             MixedSlabs.addFamily(new VerticalSlabs());
             Blocklogging.addBlockloggable(Blockloggables::isBlockloggable);
-            Blocklogging.addStepped(Blockloggables::isStepped);
         }
     }
 }

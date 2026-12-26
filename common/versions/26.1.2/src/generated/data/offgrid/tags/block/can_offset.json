@@ -1,6 +1,13 @@
 {
   "values": [
-    "#offgrid:can_overlay",
+    {
+      "id": "#offgrid:can_overlay",
+      "required": false
+    },
+    {
+      "id": "#minecraft:beds",
+      "required": false
+    },
     "minecraft:tripwire_hook",
     "minecraft:dragon_egg",
     "minecraft:player_head",

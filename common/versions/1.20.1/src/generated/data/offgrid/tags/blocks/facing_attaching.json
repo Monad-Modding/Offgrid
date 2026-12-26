@@ -1,7 +1,10 @@
 {
   "replace": false,
   "values": [
-    "#minecraft:wall_signs",
+    {
+      "id": "#minecraft:wall_signs",
+      "required": false
+    },
     "minecraft:wall_torch",
     "minecraft:soul_wall_torch",
     "minecraft:redstone_wall_torch",
@@ -45,6 +48,14 @@
     "minecraft:lightning_rod",
     {
       "id": "create:nixie_tube",
+      "required": false
+    },
+    {
+      "id": "amendments:skull_candle_wall",
+      "required": false
+    },
+    {
+      "id": "amendments:skull_candle_soul_wall",
       "required": false
     },
     {

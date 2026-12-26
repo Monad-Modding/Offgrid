@@ -1,7 +1,6 @@
 //? if >=1.21 {
 package dev.tazer.offgrid.compat.iris;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.tazer.offgrid.client.OverlayGeometry;
 import dev.tazer.offgrid.client.OverlayShaderTags;
 import dev.tazer.offgrid.mixin.compat.sodium.ChunkVertexConsumerAccessor;
@@ -21,7 +20,7 @@ public class IrisOverlayTags extends OverlayShaderTags {
 
     private static final ThreadLocal<Object> BUFFERS = new ThreadLocal<>();
 
-    private final List<VertexConsumer> touched = new ArrayList<>();
+    private final List<Object> touched = new ArrayList<>();
 
     @Nullable
     private BlockSensitiveBufferBuilder sharedContext;
@@ -56,20 +55,21 @@ public class IrisOverlayTags extends OverlayShaderTags {
     }
 
     @Override
-    public VertexConsumer tag(VertexConsumer consumer) {
+    public <T> T tag(T consumer) {
         if (!this.active) return consumer;
         if (this.sharedContext != null) return consumer;
         if (this.touched.contains(consumer)) return consumer;
         if (consumer instanceof ChunkVertexConsumerAccessor accessor) {
             this.touched.add(consumer);
 
+            //? if <26.4 {
             if (accessor.offgrid$getModelBuilder() instanceof BlockSensitiveBufferBuilder context) {
                 context.beginBlock(this.blockId, (byte) 0, this.emission, this.localX, this.localY, this.localZ);
-            } else {
-                Vertices.tag(accessor.offgrid$getVertices(), this.emission, this.blockId, this.localX, this.localY, this.localZ);
+                return consumer;
             }
 
-            return consumer;
+            //?}
+            Vertices.tag(accessor.offgrid$getVertices(), this.emission, this.blockId, this.localX, this.localY, this.localZ);
         }
 
         return consumer;
@@ -82,13 +82,16 @@ public class IrisOverlayTags extends OverlayShaderTags {
             this.sharedContext = null;
         }
 
-        for (VertexConsumer consumer : this.touched) {
+        for (Object consumer : this.touched) {
             ChunkVertexConsumerAccessor accessor = (ChunkVertexConsumerAccessor) consumer;
+            //? if <26.4 {
             if (accessor.offgrid$getModelBuilder() instanceof BlockSensitiveBufferBuilder context) {
                 context.endBlock();
-            } else {
-                Vertices.tag(accessor.offgrid$getVertices(), (byte) 0, 0, 0, 0, 0);
+                continue;
             }
+
+            //?}
+            Vertices.tag(accessor.offgrid$getVertices(), (byte) 0, 0, 0, 0, 0);
         }
 
         this.touched.clear();

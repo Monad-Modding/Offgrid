@@ -2,8 +2,8 @@ package dev.tazer.offgrid.forge.mixin.compat.embeddium;
 
 import dev.tazer.offgrid.platform.condition.IfModPresent;
 import dev.tazer.offgrid.world.BlockEntities;
-import dev.tazer.offgrid.world.OffgridIndex;
-import dev.tazer.offgrid.world.OffgridIndexHolder;
+import dev.tazer.offgrid.world.OffgridLevel;
+import dev.tazer.offgrid.world.OffgridLevelHolder;
 import me.jellysquid.mods.sodium.client.world.WorldSlice;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @IfModPresent("embeddium")
 @Mixin(value = WorldSlice.class, remap = false)
-public abstract class WorldSliceMixin implements OffgridIndexHolder {
+public abstract class WorldSliceMixin implements OffgridLevelHolder {
 
     @Shadow
     @Final
@@ -27,8 +27,8 @@ public abstract class WorldSliceMixin implements OffgridIndexHolder {
 
     @Override
     @Nullable
-    public OffgridIndex offgrid$getIndex() {
-        return OffgridIndex.of(this.world);
+    public OffgridLevel offgrid$getOffgridLevel() {
+        return OffgridLevel.find(this.world);
     }
 
     @Inject(method = "getBlockEntity(III)Lnet/minecraft/world/level/block/entity/BlockEntity;", at = @At("HEAD"), cancellable = true)

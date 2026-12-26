@@ -3,15 +3,13 @@ package dev.tazer.offgrid.world;
 import dev.tazer.offgrid.OffgridTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,6 +21,9 @@ public class Support {
     public static final double EPSILON = 1.0E-4;
 
     public static Direction direction(BlockState state) {
+        Direction side = Detection.side(state);
+        if (side != null) return side;
+
         if (state.hasProperty(BlockStateProperties.ATTACH_FACE)) {
             return switch (state.getValue(BlockStateProperties.ATTACH_FACE)) {
                 case FLOOR -> Direction.DOWN;
@@ -32,6 +33,8 @@ public class Support {
         }
 
         if (state.hasProperty(BlockStateProperties.HANGING) && state.getValue(BlockStateProperties.HANGING)) return Direction.UP;
+
+        if (state.hasProperty(BlockStateProperties.HALF) && state.getValue(BlockStateProperties.HALF) == Half.TOP) return Direction.UP;
 
         if (state.is(OffgridTags.HANGS_FROM_CEILING)) return Direction.UP;
 
@@ -55,39 +58,133 @@ public class Support {
         return List.of(Direction.fromAxisAndDirection(axis, Direction.AxisDirection.NEGATIVE), Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE));
     }
 
-    public static boolean holds(Level level, BlockPos host, BlockState state, Vec3 offset, @Nullable Overlay existing, @Nullable BlockState hostReplacement, boolean real) {
-        if (!Overlays.isZero(offset)) return OffsetSources.justified(level, host, state, offset, existing, real);
-        if (Blocklogging.canBlocklog(state)) return true;
+    public static BlockState closed(BlockState state) {
+        return state.hasProperty(BlockStateProperties.OPEN) ? state.setValue(BlockStateProperties.OPEN, false) : state;
+    }
 
-        for (Direction support : supports(state)) {
-            Contact contact = contact(level, host, state, offset, existing, support);
+    public static boolean holds(Level level, Occupant occupant) {
+        Occupant block = occupant.closed();
+        if (Layers.isOnStep(level, block)) return Math.abs(Layers.floorOn(level, block.pos(), block) - block.offset().y) <= EPSILON;
+        if (!Overlays.isZero(block.offset())) return isReproducible(level, block);
+        if (Blocklogging.canBlocklog(block.state()) || block.state().hasProperty(BlockStateProperties.HALF)) return true;
+
+        for (Direction support : supports(block.state())) {
+            Contact contact = contact(level, block, support);
             if (contact == null) return true;
-            BlockPos supportPos = contact.cell();
-            if (!level.hasChunkAt(supportPos)) {
+            if (level.hasChunkAt(contact.cell()) && holdsAgainst(level, block, contact.cell(), support)) return true;
+        }
+
+        return false;
+    }
+
+    private static boolean isReproducible(Level level, Occupant block) {
+        for (Direction support : supports(block.state())) {
+            if (isReproducible(level, block, support)) return true;
+        }
+
+        return false;
+    }
+
+    private static boolean isReproducible(Level level, Occupant block, Direction support) {
+        Occupant link = block;
+
+        for (int i = 0; i < 256; i++) {
+            Contact contact = contact(level, link, support);
+            if (contact == null || !level.hasChunkAt(contact.cell())) return true;
+            if (!reproduces(level, link, contact, support)) return false;
+            Occupant next = continuation(level, link, contact.cell());
+            if (next == null) return true;
+            link = next;
+        }
+
+        return false;
+    }
+
+    private static boolean reproduces(Level level, Occupant block, Contact contact, Direction support) {
+        Direction face = support.getOpposite();
+        BlockPos source = contact.cell();
+        Surfaces.Surface surface = Surfaces.surfaceAt(level, source, face, contact.location(), block);
+        BlockPos placed = source.relative(face);
+        Spot answer = Surfaces.spotFor(level, source, face, contact.location(), block.state(), block);
+        if (answer != null && matches(block, block.pos(), answer.from(block.pos()), contact, support)) return true;
+
+        for (Vec3 spot : Surfaces.spots(level, source, face, contact.location(), block.state(), surface)) {
+            if (matches(block, placed, spot, contact, support)) return true;
+            if (matches(block, placed, snap(level, block, placed, spot, source, support), contact, support)) return true;
+        }
+
+        Vec3 current = new Vec3(block.pos().getX() - placed.getX() + block.offset().x, block.pos().getY() - placed.getY() + block.offset().y, block.pos().getZ() - placed.getZ() + block.offset().z);
+        Vec3 resting = Surfaces.restingFor(level, source, face, contact.location(), block.state(), surface, current);
+        if (resting == null) return false;
+        return matches(block, placed, resting, contact, support) || matches(block, placed, snap(level, block, placed, resting, source, support), contact, support);
+    }
+
+    private static boolean matches(Occupant block, BlockPos placed, Vec3 expected, Contact contact, Direction support) {
+        double[] wanted = {placed.getX() + expected.x, placed.getY() + expected.y, placed.getZ() + expected.z};
+        double[] actual = {block.pos().getX() + block.offset().x, block.pos().getY() + block.offset().y, block.pos().getZ() + block.offset().z};
+        Direction.Axis along = Blocklogging.isAxial(block.state()) ? block.state().getValue(BlockStateProperties.AXIS) : null;
+
+        for (Direction.Axis axis : Direction.Axis.values()) {
+            if (axis != along && Math.abs(wanted[axis.ordinal()] - actual[axis.ordinal()]) > EPSILON) return false;
+        }
+
+        if (along == null) return true;
+        AABB footprint = OverlayShapes.of(block.state(), Vec3.ZERO).bounds();
+        double end = support.getAxisDirection().getStep() < 0 ? footprint.min(along) : footprint.max(along);
+        double reached = wanted[along.ordinal()] + end;
+        return Math.abs(reached - along.choose(contact.location().x, contact.location().y, contact.location().z)) <= EPSILON;
+    }
+
+    @Nullable
+    private static Occupant continuation(Level level, Occupant link, BlockPos source) {
+        if (!Blocklogging.isAxial(link.state())) return null;
+        Direction.Axis axis = link.state().getValue(BlockStateProperties.AXIS);
+
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        for (Overlay overlay : offgrid.getOverlays(source)) {
+            Occupant next = Occupant.of(source, overlay);
+            if (overlay != link.overlay() && links(link, next, axis)) return next;
+        }
+
+        if (link.isReal() && source.equals(link.pos())) return null;
+        BlockState real = offgrid.getRealState(source);
+        Vec3 offset = Offsets.of(level, source, real);
+        if (offset == null) return null;
+        Occupant next = Occupant.real(source, real, offset);
+        return links(link, next, axis) ? next : null;
+    }
+
+    private static boolean links(Occupant link, Occupant next, Direction.Axis axis) {
+        if (!Blocklogging.isAxial(next.state())) return false;
+        if (next.state().getValue(BlockStateProperties.AXIS) != axis) return false;
+        if (Overlays.isZero(next.offset())) return false;
+
+        for (Direction.Axis other : Direction.Axis.values()) {
+            if (other == axis) {
                 continue;
             }
 
-            BlockState supportState = supportPos.equals(host) && hostReplacement != null ? hostReplacement : Cells.realState(level, supportPos);
-            if (holdsAgainst(level, host, state, offset, existing, supportPos, supportState, support)) return true;
+            double mine = other.choose(link.pos().getX(), link.pos().getY(), link.pos().getZ()) + other.choose(link.offset().x, link.offset().y, link.offset().z);
+            double theirs = other.choose(next.pos().getX(), next.pos().getY(), next.pos().getZ()) + other.choose(next.offset().x, next.offset().y, next.offset().z);
+            if (Math.abs(mine - theirs) > EPSILON) return false;
+        }
+
+        return true;
+    }
+
+    public static boolean dependsOn(Level level, Occupant block, BlockPos changed) {
+        for (Contact contact : contacts(level, block)) {
+            if (contact.cell().equals(changed)) return true;
         }
 
         return false;
     }
 
-    public static boolean dependsOn(Level level, BlockPos host, BlockState state, Vec3 offset, @Nullable Overlay existing, BlockPos changed) {
-        for (Direction support : supports(state)) {
-            Contact contact = contact(level, host, state, offset, existing, support);
-            if (contact != null && contact.cell().equals(changed)) return true;
-        }
-
-        return false;
-    }
-
-    public static List<Contact> contacts(Level level, BlockPos host, BlockState state, Vec3 offset, @Nullable Overlay existing) {
+    public static List<Contact> contacts(Level level, Occupant block) {
         List<Contact> contacts = new ArrayList<>(2);
 
-        for (Direction support : supports(state)) {
-            Contact contact = contact(level, host, state, offset, existing, support);
+        for (Direction support : supports(block.state())) {
+            Contact contact = contact(level, block, support);
             if (contact != null) {
                 contacts.add(contact);
             }
@@ -97,45 +194,51 @@ public class Support {
     }
 
     @Nullable
-    public static Contact contact(Level level, BlockPos host, BlockState state, Vec3 offset, @Nullable Overlay existing, Direction support) {
-        VoxelShape shape = OverlayShapes.of(level, host, state, offset, existing);
+    public static Contact contact(Level level, Occupant block, Direction support) {
+        VoxelShape shape = block.outline(level);
         if (shape.isEmpty()) return null;
+        BlockPos pos = block.pos();
         AABB bounds = shape.bounds();
         Direction.Axis axis = support.getAxis();
         int step = support.getAxisDirection().getStep();
         double plane = step < 0 ? bounds.min(axis) : bounds.max(axis);
-        int delta = (int) Math.floor(plane + step * EPSILON);
-        BlockPos cell = delta == 0 ? host : host.relative(Direction.fromAxisAndDirection(axis, delta < 0 ? Direction.AxisDirection.NEGATIVE : Direction.AxisDirection.POSITIVE), Math.abs(delta));
+        if (!Blocklogging.isAxial(block.state())) {
+            plane = edge(block, support);
+        }
+
+        BlockPos cell = pos.relative(axis, (int) Math.floor(plane + step * EPSILON));
         double[] centre = {(bounds.minX + bounds.maxX) * 0.5, (bounds.minY + bounds.maxY) * 0.5, (bounds.minZ + bounds.maxZ) * 0.5};
         centre[axis.ordinal()] = plane;
 
-        return new Contact(cell, new Vec3(host.getX() + centre[0], host.getY() + centre[1], host.getZ() + centre[2]));
+        return new Contact(cell, new Vec3(pos.getX() + centre[0], pos.getY() + centre[1], pos.getZ() + centre[2]));
     }
 
-    private static boolean holdsAgainst(Level level, BlockPos host, BlockState state, Vec3 offset, @Nullable Overlay existing, BlockPos supportPos, BlockState supportState, Direction support) {
-        if (supportState.isAir() && !Cells.hasOverlays(level, supportPos)) return false;
-        VoxelShape shape = OverlayShapes.of(level, host, state, offset, existing);
+    private static double edge(Occupant block, Direction support) {
+        return support.getAxis().choose(block.offset().x, block.offset().y, block.offset().z) + (support.getAxisDirection().getStep() < 0 ? 0 : 1);
+    }
+
+    private static boolean holdsAgainst(Level level, Occupant block, BlockPos source, Direction support) {
+        VoxelShape shape = block.outline(level);
         if (shape.isEmpty()) return true;
-        AABB bounds = shape.bounds().move(host.getX() - supportPos.getX(), host.getY() - supportPos.getY(), host.getZ() - supportPos.getZ());
-        for (AABB face : faces(level, supportPos, supportState, existing, support, bounds)) {
-            if (holdsCentre(face, bounds, support.getAxis())) return true;
+        BlockPos pos = block.pos();
+        AABB bounds = shape.bounds().move(pos.getX() - source.getX(), pos.getY() - source.getY(), pos.getZ() - source.getZ());
+        Direction.Axis axis = support.getAxis();
+        double contact = Blocklogging.isAxial(block.state()) ? support.getAxisDirection().getStep() < 0 ? bounds.min(axis) : bounds.max(axis) : edge(block, support) + axis.choose(pos.getX() - source.getX(), pos.getY() - source.getY(), pos.getZ() - source.getZ());
+
+        for (AABB face : faces(level, block, source, support, contact)) {
+            if (holdsCentre(face, bounds, axis)) return true;
         }
 
         return false;
     }
 
-    public static Vec3 snap(Level level, BlockPos pos, BlockState state, Vec3 offset, BlockPos supportPos, BlockState supportState, Direction support) {
-        return snap(level, pos, state, offset, supportPos, supportState, support, null);
-    }
-
-    public static Vec3 snap(Level level, BlockPos pos, BlockState state, Vec3 offset, BlockPos supportPos, BlockState supportState, Direction support, @Nullable Overlay existing) {
-        if (supportState.isAir()) return offset;
-        VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
+    private static Vec3 snap(Level level, Occupant block, BlockPos placed, Vec3 offset, BlockPos source, Direction support) {
+        VoxelShape shape = OverlayShapes.still(block.state());
         if (shape.isEmpty()) return offset;
-        AABB bounds = shape.bounds().move(offset.x + pos.getX() - supportPos.getX(), offset.y + pos.getY() - supportPos.getY(), offset.z + pos.getZ() - supportPos.getZ());
+        AABB bounds = shape.bounds().move(offset.x + placed.getX() - source.getX(), offset.y + placed.getY() - source.getY(), offset.z + placed.getZ() - source.getZ());
         Direction.Axis axis = support.getAxis();
 
-        for (AABB face : faces(level, supportPos, supportState, existing, support, bounds)) {
+        for (AABB face : faces(level, block, source, support, support.getAxisDirection().getStep() < 0 ? bounds.min(axis) : bounds.max(axis))) {
             if (!holdsCentre(face, bounds, axis)) {
                 continue;
             }
@@ -160,23 +263,10 @@ public class Support {
         return offset;
     }
 
-    private static List<AABB> faces(Level level, BlockPos supportPos, BlockState supportState, @Nullable Overlay existing, Direction support, AABB bounds) {
+    private static List<AABB> faces(Level level, Occupant block, BlockPos source, Direction support, double contact) {
         Direction.Axis axis = support.getAxis();
         int step = support.getAxisDirection().getStep();
-        double contact = step < 0 ? bounds.min(axis) : bounds.max(axis);
-        VoxelShape supportShape = supportState.canBeReplaced() ? Shapes.empty() : supportState.getBlockSupportShape(level, supportPos);
-
-        for (Overlay other : Cells.overlays(level, supportPos)) {
-            if (other == existing || existing != null && existing.getId() >= 0 && other.getId() == existing.getId()) {
-                continue;
-            }
-
-            VoxelShape otherShape = OverlayShapes.support(level, supportPos, other);
-            if (!otherShape.isEmpty()) {
-                supportShape = Shapes.or(supportShape, otherShape);
-            }
-        }
-
+        VoxelShape supportShape = Surfaces.surfaceAt(level, source, block).support();
         boolean boundary = Math.abs(contact) <= EPSILON || Math.abs(contact - 1) <= EPSILON;
         List<AABB> faces = new ArrayList<>();
 

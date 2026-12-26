@@ -12,8 +12,14 @@ public class OffgridConfig extends ReflectiveConfig {
     @SerializedName("offsetting")
     public final TrackedValue<Boolean> offsetting = this.value(true);
 
+    @SerializedName("detection")
+    public final TrackedValue<Boolean> detection = this.value(true);
+
     @SerializedName("overlaying")
     public final TrackedValue<Boolean> overlaying = this.value(true);
+
+    @SerializedName("max_overlays")
+    public final TrackedValue<Integer> maxOverlays = this.value(12);
 
     @SerializedName("blocklogging")
     public final TrackedValue<Boolean> blocklogging = this.value(true);

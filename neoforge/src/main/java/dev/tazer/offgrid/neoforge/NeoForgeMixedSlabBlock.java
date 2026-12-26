@@ -8,7 +8,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -18,7 +17,6 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.MapColor;
@@ -28,16 +26,19 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ItemAbility;
 import org.jetbrains.annotations.Nullable;
+//? if >=26.4 {
+/*import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
+
+import java.util.Optional;
+*///?} else {
+import net.minecraft.world.level.block.SoundType;
+//?}
 
 public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
 
     public NeoForgeMixedSlabBlock(Properties properties) {
         super(properties);
-    }
-
-    @Nullable
-    private BlockState under(BlockState state, BlockGetter level, BlockPos pos, Vec3 point) {
-        return MixedSlabs.half(level, pos, MixedSlabs.containsSecond(point, pos, state.getValue(AXIS)));
     }
 
     //? if >=26 {
@@ -59,21 +60,19 @@ public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
         return half.canHarvestBlock(level, pos, player);
     }
 
+    //? if >=26.4 {
+    /*@Override
+    public Optional<ResourceKey<BlockSoundSet>> getSounds(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
+        BlockState half = heardHalf(state, level, pos, entity);
+        return half == null ? super.getSounds(state, level, pos, entity) : half.getSoundsKey(level, pos, entity);
+    }
+    *///?} else {
     @Override
     public SoundType getSoundType(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
-        BlockState half = MixedSlabs.placedHalf();
-        if (half != null) {
-            return half.getSoundType(level, pos, entity);
-        } else if (entity instanceof Player player && !pos.equals(player.getOnPosLegacy())) {
-            half = targetedHalf(state, level, pos, player);
-        } else if (entity != null) {
-            half = under(state, level, pos, entity.position());
-        } else {
-            half = MixedSlabs.half(level, pos, true);
-        }
-
+        BlockState half = heardHalf(state, level, pos, entity);
         return half == null ? super.getSoundType(state, level, pos, entity) : half.getSoundType(level, pos, entity);
     }
+    //?}
 
     @Override
     public MapColor getMapColor(BlockState state, BlockGetter level, BlockPos pos, MapColor defaultColor) {
@@ -83,7 +82,7 @@ public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
 
     @Override
     public float getFriction(BlockState state, LevelReader level, BlockPos pos, @Nullable Entity entity) {
-        BlockState half = entity == null ? MixedSlabs.half(level, pos, true) : under(state, level, pos, entity.position());
+        BlockState half = entity == null ? MixedSlabs.half(level, pos, true) : halfUnder(state, level, pos, entity);
         return half == null ? super.getFriction(state, level, pos, entity) : half.getFriction(level, pos, entity);
     }
 
@@ -146,7 +145,7 @@ public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
 
     @Override
     public boolean addRunningEffects(BlockState state, Level level, BlockPos pos, Entity entity) {
-        BlockState half = under(state, level, pos, entity.position());
+        BlockState half = halfUnder(state, level, pos, entity);
         if (half == null) return false;
         Vec3 motion = entity.getDeltaMovement();
         BlockPos at = entity.blockPosition();
@@ -154,11 +153,11 @@ public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
         double z = entity.getZ() + (level.getRandom().nextDouble() - 0.5) * entity.getBbWidth();
 
         if (at.getX() != pos.getX()) {
-            x = Mth.clamp(x, pos.getX(), pos.getX() + 1.0);
+            x = Math.clamp(x, pos.getX(), pos.getX() + 1.0);
         }
 
         if (at.getZ() != pos.getZ()) {
-            z = Mth.clamp(z, pos.getZ(), pos.getZ() + 1.0);
+            z = Math.clamp(z, pos.getZ(), pos.getZ() + 1.0);
         }
 
         level.addParticle(particle(half, pos), x, entity.getY() + 0.1, z, motion.x * -4, 1.5, motion.z * -4);
@@ -168,7 +167,7 @@ public class NeoForgeMixedSlabBlock extends MixedSlabBlock {
 
     @Override
     public boolean addLandingEffects(BlockState state, ServerLevel level, BlockPos pos, BlockState stateAgain, LivingEntity entity, int count) {
-        BlockState half = under(state, level, pos, entity.position());
+        BlockState half = halfUnder(state, level, pos, entity);
         if (half == null) return false;
         level.sendParticles(particle(half, pos), entity.getX(), entity.getY(), entity.getZ(), count, 0, 0, 0, 0.15f);
 

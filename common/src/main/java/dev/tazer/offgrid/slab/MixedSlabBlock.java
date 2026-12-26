@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.HoneycombItem;
 import net.minecraft.world.item.ItemStack;
@@ -23,7 +24,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChangeOverTimeBlock;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -52,6 +52,12 @@ import net.minecraft.world.ItemInteractionResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+//? if >=26.4 {
+/*import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
+*///?} else {
+import net.minecraft.world.level.block.SoundType;
+//?}
 
 public class MixedSlabBlock extends BaseEntityBlock {
 
@@ -85,11 +91,19 @@ public class MixedSlabBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
+    //? if >=26.4 {
+    /*@Override
+    protected Optional<ResourceKey<BlockSoundSet>> getSounds(BlockState state) {
+        BlockState placed = MixedSlabs.placedHalf();
+        return placed == null ? super.getSounds(state) : placed.getSounds();
+    }
+    *///?} else {
     @Override
     public SoundType getSoundType(BlockState state) {
         BlockState placed = MixedSlabs.placedHalf();
         return placed == null ? super.getSoundType(state) : placed.getSoundType();
     }
+    //?}
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
@@ -99,6 +113,19 @@ public class MixedSlabBlock extends BaseEntityBlock {
     @Nullable
     protected static BlockState targetedHalf(BlockState state, BlockGetter level, BlockPos pos, Player player) {
         return MixedSlabs.half(level, pos, MixedSlabs.targetsSecond(player, pos, state.getValue(AXIS)));
+    }
+
+    @Nullable
+    protected static BlockState halfUnder(BlockState state, BlockGetter level, BlockPos pos, Entity entity) {
+        return MixedSlabs.half(level, pos, MixedSlabs.containsSecond(entity.position(), pos, state.getValue(AXIS)));
+    }
+
+    @Nullable
+    protected static BlockState heardHalf(BlockState state, BlockGetter level, BlockPos pos, @Nullable Entity entity) {
+        BlockState placed = MixedSlabs.placedHalf();
+        if (placed != null) return placed;
+        if (entity == null) return MixedSlabs.half(level, pos, true);
+        return entity instanceof Player player && !pos.equals(player.getOnPosLegacy()) ? targetedHalf(state, level, pos, player) : halfUnder(state, level, pos, entity);
     }
 
     @Override
@@ -236,11 +263,11 @@ public class MixedSlabBlock extends BaseEntityBlock {
     private BlockState weather(BlockState half, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!(half.getBlock() instanceof ChangeOverTimeBlock<?> aging)) return half;
         if (random.nextFloat() >= 0.05688889f) return half;
-        //? if >=1.21.2 {
-        /*return aging.getNextState(half, level, pos, random).orElse(half);
-        *///?} else {
-        return aging.getNext(half).orElse(half);
-        //?}
+        //? if >=1.21 {
+        return aging.getNextState(half, level, pos, random).orElse(half);
+        //?} else {
+        /*return aging.getNext(half).orElse(half);
+        *///?}
     }
 
     //? if >=1.21.2 {

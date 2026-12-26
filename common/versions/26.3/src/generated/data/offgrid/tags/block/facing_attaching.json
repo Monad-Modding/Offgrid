@@ -1,6 +1,9 @@
 {
   "values": [
-    "#minecraft:wall_signs",
+    {
+      "id": "#minecraft:wall_signs",
+      "required": false
+    },
     "minecraft:wall_torch",
     "minecraft:soul_wall_torch",
     "minecraft:redstone_wall_torch",
@@ -27,14 +30,31 @@
     "minecraft:piglin_wall_head",
     "minecraft:dragon_wall_head",
     "minecraft:player_wall_head",
-    "#c:buds",
-    "#c:clusters",
+    {
+      "id": "#c:buds",
+      "required": false
+    },
+    {
+      "id": "#c:clusters",
+      "required": false
+    },
     "minecraft:end_rod",
     "minecraft:tripwire_hook",
     "minecraft:copper_wall_torch",
-    "#minecraft:lightning_rods",
+    {
+      "id": "#minecraft:lightning_rods",
+      "required": false
+    },
     {
       "id": "create:nixie_tube",
+      "required": false
+    },
+    {
+      "id": "amendments:skull_candle_wall",
+      "required": false
+    },
+    {
+      "id": "amendments:skull_candle_soul_wall",
       "required": false
     },
     {

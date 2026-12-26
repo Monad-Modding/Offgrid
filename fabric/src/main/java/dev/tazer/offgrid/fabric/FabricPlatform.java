@@ -30,7 +30,11 @@ import net.minecraft.network.FriendlyByteBuf;
 
 public class FabricPlatform implements Platform {
 
+    //? if >=26 {
+    /*public static final AttachmentType<OffgridChunk> CHUNK = AttachmentRegistry.create(Offgrid.id("chunk"), builder -> builder.persistent(OffgridChunk.CODEC).initializer(OffgridChunk::new));
+    *///?} else {
     public static final AttachmentType<OffgridChunk> CHUNK = AttachmentRegistry.<OffgridChunk>builder().persistent(OffgridChunk.CODEC).initializer(OffgridChunk::new).buildAndRegister(Offgrid.id("chunk"));
+    //?}
 
     @Override
     public String getName() {

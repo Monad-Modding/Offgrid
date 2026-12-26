@@ -50,17 +50,16 @@ public class Covers {
     }
 
     public static void queue(Level level, BlockPos pos) {
-        if (!(level instanceof ServerLevel) || COVERS.isEmpty() || !isCovered(Cells.realState(level, pos))) return;
-        OffgridIndex index = OffgridIndex.of(level);
-        if (index != null) {
-            index.getTasks().getUncovers().add(pos.asLong());
-        }
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        if (!(level instanceof ServerLevel) || COVERS.isEmpty() || !isCovered(offgrid.getRealState(pos))) return;
+        offgrid.getTasks().getUncovers().add(pos.asLong());
     }
 
     public static void uncover(ServerLevel level, BlockPos pos) {
-        BlockState covered = Cells.realState(level, pos);
+        OffgridLevel offgrid = OffgridLevel.of(level);
+        BlockState covered = offgrid.getRealState(pos);
         Cover cover = of(covered);
-        Cell cell = Cells.get(level, pos);
+        Cell cell = offgrid.getCell(pos);
         if (cover == null || cell == null || cell.isEmpty()) return;
         BlockState raw = cover.raw(level, pos, covered);
         if (raw == null || raw.isAir() || isCovered(raw)) return;
@@ -79,7 +78,7 @@ public class Covers {
         if (existing == null) {
             for (int candidate = layers; candidate > 0 && kept == 0; candidate--) {
                 BlockState snow = Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, candidate);
-                if (Blocklogging.of(snow, host) != null && Overlays.survives(level, pos, snow, Vec3.ZERO, null, null) && Overlays.add(level, pos, snow, Vec3.ZERO, null) != null) {
+                if (Blocklogging.of(snow, host) != null && Overlays.holds(level, Occupant.planned(pos, snow, Vec3.ZERO)) && Overlays.add(level, pos, snow, Vec3.ZERO, null) != null) {
                     kept = candidate;
                 }
             }

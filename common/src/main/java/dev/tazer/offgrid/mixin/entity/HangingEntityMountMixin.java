@@ -1,6 +1,7 @@
 //? if <1.21 {
 /*package dev.tazer.offgrid.mixin.entity;
 
+import dev.tazer.offgrid.Offgrid;
 import dev.tazer.offgrid.world.Overlays;
 import dev.tazer.offgrid.world.SurfaceMounted;
 import dev.tazer.offgrid.world.SurfaceMounts;
@@ -38,13 +39,13 @@ public abstract class HangingEntityMountMixin implements SurfaceMounted {
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
     private void offgrid$saveSurfaceOffset(CompoundTag tag, CallbackInfo ci) {
         if (!Overlays.isZero(this.offgrid$surfaceOffset)) {
-            Vec3.CODEC.encodeStart(NbtOps.INSTANCE, this.offgrid$surfaceOffset).result().ifPresent(encoded -> tag.put(SurfaceMounts.KEY, encoded));
+            Vec3.CODEC.encodeStart(NbtOps.INSTANCE, this.offgrid$surfaceOffset).resultOrPartial(error -> Offgrid.LOGGER.error("Could not save surface offset: {}", error)).ifPresent(encoded -> tag.put(SurfaceMounts.KEY, encoded));
         }
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
     private void offgrid$loadSurfaceOffset(CompoundTag tag, CallbackInfo ci) {
-        Vec3 offset = tag.contains(SurfaceMounts.KEY) ? Vec3.CODEC.parse(NbtOps.INSTANCE, tag.get(SurfaceMounts.KEY)).result().orElse(Vec3.ZERO) : Vec3.ZERO;
+        Vec3 offset = tag.contains(SurfaceMounts.KEY) ? Vec3.CODEC.parse(NbtOps.INSTANCE, tag.get(SurfaceMounts.KEY)).resultOrPartial(error -> Offgrid.LOGGER.error("Could not read surface offset: {}", error)).orElse(Vec3.ZERO) : Vec3.ZERO;
         this.offgrid$setSurfaceOffset(offset);
     }
 }

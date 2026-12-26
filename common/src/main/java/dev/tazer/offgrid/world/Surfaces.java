@@ -2,15 +2,16 @@ package dev.tazer.offgrid.world;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.BooleanOp;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -19,257 +20,372 @@ import java.util.*;
 
 public class Surfaces {
 
-
-    public static VoxelShape shapeAt(Level level, BlockPos pos) {
-        return shapeAt(level, pos, null, false);
-    }
-
-    public static Surface surfaceAt(Level level, BlockPos pos, @Nullable Overlay ignore, boolean ignoreReal) {
-        BlockState state = Cells.realState(level, pos);
+    public static Surface surfaceAt(Level level, BlockPos pos, @Nullable Occupant self) {
         VoxelShape outline = Shapes.empty();
         VoxelShape support = Shapes.empty();
         List<Plate> plates = new ArrayList<>();
 
-        if (!ignoreReal) {
-            outline = state.getShape(level, pos, CollisionContext.empty());
-
-            if (!state.canBeReplaced()) {
-                support = state.getBlockSupportShape(level, pos);
-            }
-
-            if (isPlate(state) && !outline.isEmpty()) {
-                plates.add(new Plate(outline, Support.direction(state).getOpposite()));
-            }
-        }
-
-        for (Overlay overlay : Cells.overlays(level, pos)) {
-            if (overlay == ignore) {
+        for (Occupant occupant : Occupant.in(level, pos)) {
+            if (occupant.isSame(self) || givesWay(level, occupant, self)) {
                 continue;
             }
 
-            VoxelShape overlayShape = OverlayShapes.of(level, pos, overlay);
-            if (!overlayShape.isEmpty()) {
-                outline = Shapes.or(outline, overlayShape);
+            VoxelShape shape = occupant.shifted(level, pos);
+            outline = Shapes.or(outline, shape);
+            support = Shapes.or(support, occupant.support(level, pos));
 
-                if (isPlate(overlay.getState())) {
-                    plates.add(new Plate(overlayShape, Support.direction(overlay.getState()).getOpposite()));
-                }
-            }
-
-            VoxelShape overlaySupport = OverlayShapes.support(level, pos, overlay);
-            if (!overlaySupport.isEmpty()) {
-                support = Shapes.or(support, overlaySupport);
+            if (Detection.liesFlat(occupant.state()) && !shape.isEmpty()) {
+                plates.add(new Plate(shape, Support.direction(occupant.state()).getOpposite()));
             }
         }
 
         return new Surface(outline, support, plates);
     }
 
-    private static boolean isPlate(BlockState state) {
-        return state.is(BlockTags.BUTTONS) || state.is(BlockTags.PRESSURE_PLATES);
-    }
+    public static Surface surfaceAt(Level level, BlockPos pos, Direction face, Vec3 location, @Nullable Occupant self) {
+        Surface surface = surfaceAt(level, pos, self);
+        Vec3 hit = location.subtract(pos.getX(), pos.getY(), pos.getZ());
+        VoxelShape touched = Shapes.empty();
+        boolean shared = false;
 
-    public static VoxelShape shapeAt(Level level, BlockPos pos, @Nullable Overlay ignore, boolean ignoreReal) {
-        BlockState state = Cells.realState(level, pos);
-        VoxelShape shape = ignoreReal ? Shapes.empty() : state.getShape(level, pos, CollisionContext.empty());
-
-        for (Overlay overlay : Cells.overlays(level, pos)) {
-            if (overlay == ignore) {
+        for (Occupant occupant : Occupant.in(level, pos)) {
+            if (occupant.isSame(self) || givesWay(level, occupant, self)) {
                 continue;
             }
 
-            VoxelShape overlayShape = OverlayShapes.of(level, pos, overlay);
-            if (!overlayShape.isEmpty()) {
-                shape = Shapes.or(shape, overlayShape);
+            VoxelShape shape = occupant.shifted(level, pos);
+            boolean covers = face == Direction.UP && Layers.sinks(occupant.state()) && !shape.isEmpty() && shape.min(Direction.Axis.Y) >= hit.y - Support.EPSILON;
+            if (covers || Overlays.isSitter(occupant.state()) && !Layers.isLayer(occupant.state()) && !reaches(shape, face, hit)) {
+                shared = true;
+            } else {
+                touched = Shapes.or(touched, shape);
             }
         }
 
-        return shape;
+        return shared && reaches(touched, face, hit) ? new Surface(touched, surface.support(), surface.plates()) : surface;
     }
 
     @Nullable
-    public static Vec3 offsetFor(Level level, BlockPos clicked, Direction face, Vec3 location, BlockState placed) {
-        Vec3 hit = location.subtract(clicked.getX(), clicked.getY(), clicked.getZ());
-        Surface surface = surfaceAt(level, clicked, null, false);
-        VoxelShape shape = surface.outline();
-        AABB box = boxAt(shape, face, hit);
-        if (box == null) return null;
-        box = clipObstructed(shape, box, face);
-        Direction.Axis axis = face.getAxis();
-        double depth = depth(box, face);
-        if (Block.isShapeFullBlock(shape)) return along(axis, depth);
-        double plane = plane(clicked, box, face);
-        BlockPos placedPos = clicked.relative(face);
-        AABB footprint = footprint(placed);
-        List<Vec3> options = candidates(box, axis, depth);
-        Vec3 core = core(shape, face, hit, depth);
-        if (core != null && backed(level, clicked, surface, placedPos, footprint, core, axis, plane, face) && fits(level, placedPos, placed, core)) return core;
-        addCore(options, shape, face, hit, depth);
+    public static Occupant topAt(Level level, BlockPos pos, Vec3 location) {
+        Vec3 hit = location.subtract(pos.getX(), pos.getY(), pos.getZ());
 
-        for (Vec3 candidate : options) {
-            if (supportedAt(box, axis, footprint, candidate) && backed(level, clicked, surface, placedPos, footprint, candidate, axis, plane, face) && fits(level, placedPos, placed, candidate)) return candidate;
-        }
-
-        for (Vec3 candidate : options) {
-            if (centredOn(box, axis, footprint, candidate) && backed(level, clicked, surface, placedPos, footprint, candidate, axis, plane, face) && fits(level, placedPos, placed, candidate)) return candidate;
+        for (Occupant occupant : Occupant.in(level, pos)) {
+            if (reaches(occupant.outline(level, pos), Direction.UP, hit)) return occupant;
         }
 
         return null;
     }
 
-    public static Vec3 mountOffsetFor(Level level, BlockPos clicked, Direction face, Vec3 location, Vec3 centre, boolean vanillaFits) {
-        Vec3 hit = location.subtract(clicked.getX(), clicked.getY(), clicked.getZ());
-        Surface surface = surfaceAt(level, clicked, null, false);
-        VoxelShape shape = surface.outline();
-        AABB box = boxAt(shape, face, hit);
-        if (box == null) return Vec3.ZERO;
-        box = clipObstructed(shape, box, face);
-        Direction.Axis axis = face.getAxis();
-        double depth = depth(box, face);
-        if (depth == 0 && vanillaFits) return Vec3.ZERO;
-        double plane = plane(clicked, box, face);
-        Direction.Axis first = axis == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X;
-        Direction.Axis second = axis == Direction.Axis.Z ? Direction.Axis.Y : Direction.Axis.Z;
-        Vec3 grid = compose(axis, depth, first, 0, second, 0);
-        Vec3 centred = compose(axis, depth, first, snap(first.choose(clicked.getX(), clicked.getY(), clicked.getZ()) + (box.min(first) + box.max(first)) * 0.5 - first.choose(centre.x, centre.y, centre.z)), second, snap(second.choose(clicked.getX(), clicked.getY(), clicked.getZ()) + (box.min(second) + box.max(second)) * 0.5 - second.choose(centre.x, centre.y, centre.z)));
-        for (Vec3 candidate : List.of(grid, centred)) {
-            Vec3 point = onPlane(centre.x + candidate.x, centre.y + candidate.y, centre.z + candidate.z, axis, plane);
-            if (supports(level, clicked, surface, point, face)) return candidate;
-        }
+    @Nullable
+    public static Support.Contact fall(Level level, Support.Contact from) {
+        BlockPos pos = from.cell();
+        Vec3 hit = from.location().subtract(pos.getX(), pos.getY(), pos.getZ());
+        double highest = 0;
 
-        return Vec3.ZERO;
-    }
+        for (Occupant occupant : Occupant.in(level, pos)) {
+            if (Layers.sinks(occupant.state())) {
+                continue;
+            }
 
-    public static Hanging hangingOffsetsFor(Level level, BlockPos clicked, Direction face, Vec3 location, AABB hanging, boolean whole) {
-        Vec3 hit = location.subtract(clicked.getX(), clicked.getY(), clicked.getZ());
-        VoxelShape outline = surfaceAt(level, clicked, null, false).outline();
-        AABB box = boxAt(outline, face, hit);
-        if (box == null) return new Hanging(List.of(), true);
-        box = clipObstructed(outline, box, face);
-        Direction.Axis axis = face.getAxis();
-        double edge = axis.choose(clicked.getX(), clicked.getY(), clicked.getZ()) + (face.getAxisDirection().getStep() > 0 ? 1.0 : 0.0);
-        boolean flush = Math.abs(plane(clicked, box, face) - edge) <= Support.EPSILON;
-        List<Vec3> offsets = new ArrayList<>();
-        addHangingOffsets(offsets, clicked, face, box, hanging, whole);
-        AABB front = frontBox(outline, face, hit, box);
-        if (front != null) {
-            addHangingOffsets(offsets, clicked, face, front, hanging, whole);
-        }
-
-        return new Hanging(offsets, flush);
-    }
-
-    private static void addHangingOffsets(List<Vec3> offsets, BlockPos clicked, Direction face, AABB box, AABB hanging, boolean whole) {
-        Direction.Axis axis = face.getAxis();
-        Direction.Axis first = axis == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X;
-        Direction.Axis second = axis == Direction.Axis.Z ? Direction.Axis.Y : Direction.Axis.Z;
-        int step = face.getAxisDirection().getStep();
-        double plane = plane(clicked, box, face);
-        double along = snap(plane - (step > 0 ? hanging.min(axis) : hanging.max(axis)));
-        double firstMin = first.choose(clicked.getX(), clicked.getY(), clicked.getZ()) + box.min(first);
-        double firstMax = first.choose(clicked.getX(), clicked.getY(), clicked.getZ()) + box.max(first);
-        double secondMin = second.choose(clicked.getX(), clicked.getY(), clicked.getZ()) + box.min(second);
-        double secondMax = second.choose(clicked.getX(), clicked.getY(), clicked.getZ()) + box.max(second);
-
-        if (whole) {
-            addHangingOffset(offsets, compose(axis, along, first, 0, second, 0));
-            addHangingOffset(offsets, compose(axis, along, first, centreShift(hanging, first, firstMin, firstMax), second, centreShift(hanging, second, secondMin, secondMax)));
-            return;
-        }
-
-        List<Double> firstShifts = frameShifts(hanging, first, firstMin, firstMax);
-        List<Double> secondShifts = frameShifts(hanging, second, secondMin, secondMax);
-        List<int[]> pairs = new ArrayList<>(firstShifts.size() * secondShifts.size());
-
-        for (int firstIndex = 0; firstIndex < firstShifts.size(); firstIndex++) {
-            for (int secondIndex = 0; secondIndex < secondShifts.size(); secondIndex++) {
-                pairs.add(new int[]{firstIndex, secondIndex});
+            AABB box = Faces.boxAt(occupant.outline(level, pos), Direction.UP, hit);
+            if (box != null && box.maxY <= hit.y + Support.EPSILON) {
+                highest = Math.max(highest, box.maxY);
             }
         }
 
-        pairs.sort(Comparator.comparingInt((int[] pair) -> pair[0] + pair[1]).thenComparingDouble(pair -> Math.abs(firstShifts.get(pair[0])) + Math.abs(secondShifts.get(pair[1]))));
-
-        for (int[] pair : pairs) {
-            addHangingOffset(offsets, compose(axis, along, first, firstShifts.get(pair[0]), second, secondShifts.get(pair[1])));
-        }
+        return highest == 0 ? null : new Support.Contact(pos, from.location().with(Direction.Axis.Y, pos.getY() + highest));
     }
 
-    private static void addHangingOffset(List<Vec3> offsets, Vec3 offset) {
-        if (!offsets.contains(offset)) {
-            offsets.add(offset);
-        }
+    private static boolean reaches(VoxelShape shape, Direction face, Vec3 hit) {
+        AABB box = Faces.boxAt(shape, face, hit);
+        if (box == null) return false;
+        Direction.Axis axis = face.getAxis();
+        double plane = face.getAxisDirection().getStep() > 0 ? box.max(axis) : box.min(axis);
+        return Math.abs(plane - axis.choose(hit.x, hit.y, hit.z)) <= Support.EPSILON;
     }
 
-    private static double centreShift(AABB hanging, Direction.Axis lateral, double min, double max) {
-        return snap((min + max - hanging.min(lateral) - hanging.max(lateral)) * 0.5);
+    private static boolean givesWay(Level level, Occupant layer, @Nullable Occupant self) {
+        if (self == null || !Layers.isLayer(layer.state())) return false;
+        return Shapes.joinIsNotEmpty(layer.outline(level, self.pos()), self.outline(level), BooleanOp.AND);
     }
 
-    private static List<Double> frameShifts(AABB hanging, Direction.Axis lateral, double min, double max) {
-        double low = hanging.min(lateral);
-        double high = hanging.max(lateral);
-        List<Double> shifts = new ArrayList<>(4);
-
-        if (low >= min - Support.EPSILON && high <= max + Support.EPSILON) {
-            shifts.add(0.0);
-        }
-
-        addFrameShift(shifts, centreShift(hanging, lateral, min, max));
-        double toMin = snap(min - low);
-        double toMax = snap(max - high);
-        addFrameShift(shifts, Math.abs(toMin) <= Math.abs(toMax) ? toMin : toMax);
-        addFrameShift(shifts, Math.abs(toMin) <= Math.abs(toMax) ? toMax : toMin);
-        addFrameShift(shifts, 0);
-
-        return shifts;
+    public static BlockPos touched(BlockPos clicked, Direction face, Vec3 location) {
+        double x = location.x - clicked.getX() - face.getStepX() * 2 * Support.EPSILON;
+        double y = location.y - clicked.getY() - face.getStepY() * 2 * Support.EPSILON;
+        double z = location.z - clicked.getZ() - face.getStepZ() * 2 * Support.EPSILON;
+        return clicked.offset(beyond(x), beyond(y), beyond(z));
     }
 
-    private static void addFrameShift(List<Double> shifts, double shift) {
-        if (!shifts.contains(shift)) {
-            shifts.add(shift);
-        }
+    private static int beyond(double value) {
+        if (value < -Support.EPSILON) return -1;
+        return value > 1 + Support.EPSILON ? 1 : 0;
     }
 
-
-    @Nullable
-    private static AABB frontBox(VoxelShape outline, Direction face, Vec3 hit, AABB clicked) {
+    public static Vec3 nearestOn(Level level, BlockPos clicked, Direction face, Vec3 location, @Nullable Occupant self) {
         Direction.Axis axis = face.getAxis();
         int step = face.getAxisDirection().getStep();
-        double current = step > 0 ? clicked.max(axis) : clicked.min(axis);
-        AABB nearest = null;
-        double front = current;
+        Vec3 nearest = location;
         double distance = Double.MAX_VALUE;
 
-        for (AABB box : outline.toAabbs()) {
-            double value = step > 0 ? box.max(axis) : box.min(axis);
-            double gap = lateralDistance(box, axis, hit);
-            boolean further = step > 0 ? value > front + Support.EPSILON : value < front - Support.EPSILON;
-            boolean tied = Math.abs(value - front) <= Support.EPSILON && Math.abs(front - current) > Support.EPSILON;
-            if (further || tied && gap < distance) {
-                front = value;
-                nearest = box;
+        for (AABB part : surfaceAt(level, clicked, self).outline().toAabbs()) {
+            AABB box = part.move(clicked);
+            double plane = step > 0 ? box.max(axis) : box.min(axis);
+            if (Math.abs(plane - axis.choose(location.x, location.y, location.z)) > Support.EPSILON) {
+                continue;
+            }
+
+            Vec3 point = new Vec3(Math.max(box.minX, Math.min(box.maxX, location.x)), Math.max(box.minY, Math.min(box.maxY, location.y)), Math.max(box.minZ, Math.min(box.maxZ, location.z)));
+            double gap = point.distanceToSqr(location);
+            if (gap < distance) {
+                nearest = point;
                 distance = gap;
             }
         }
 
-        if (nearest == null) return null;
-        Vec3 centre = onPlane(nearest.getCenter().x, nearest.getCenter().y, nearest.getCenter().z, axis, front);
-        AABB merged = boxAt(outline, face, centre);
-        return merged == null ? null : clipObstructed(outline, merged, face);
+        return nearest;
     }
 
-    private static double lateralDistance(AABB box, Direction.Axis axis, Vec3 hit) {
-        double distance = 0;
+    @Nullable
+    public static Spot spotFor(Level level, BlockPos clicked, Direction face, Vec3 location, BlockState state, @Nullable Occupant self) {
+        BlockState placed = Support.closed(state);
+        Spot own = ownSpot(level, clicked, face, placed);
+        if (own != null && hasRoom(level, own, placed, self)) return own;
+        Surface surface = surfaceAt(level, clicked, face, location, self);
 
-        for (Direction.Axis other : Direction.Axis.values()) {
-            if (other == axis) {
+        for (Vec3 offset : spots(level, clicked, face, location, placed, surface)) {
+            Spot spot = Spot.on(clicked, face, offset);
+            if (hasRoom(level, spot, placed, self)) return spot;
+        }
+
+        if (Pieces.isFixed(placed)) return null;
+        Vec3 offset = middleOfOpen(level, clicked, face, location, placed, surface, self);
+        Spot middle = offset == null ? null : Spot.on(clicked, face, offset);
+        if (middle != null && hasRoom(level, middle, placed, self)) return middle;
+        return face == Direction.UP ? overhanging(level, clicked, location, placed, surface, self) : null;
+    }
+
+    @Nullable
+    private static Spot overhanging(Level level, BlockPos clicked, Vec3 location, BlockState placed, Surface surface, @Nullable Occupant self) {
+        AABB box = Faces.boxAt(surface.outline(), Direction.UP, location.subtract(clicked.getX(), clicked.getY(), clicked.getZ()));
+        if (box == null || !Overlays.isSitter(placed) || Layers.isLayer(placed)) return null;
+        box = Faces.clipObstructed(surface.outline(), box, Direction.UP);
+        AABB footprint = footprint(placed);
+        Vec3 middle = candidates(box, Direction.Axis.Y, Faces.depth(box, Direction.UP)).get(1);
+
+        for (Direction.Axis axis : List.of(Direction.Axis.X, Direction.Axis.Z)) {
+            double width = footprint.max(axis) - footprint.min(axis);
+            double room = box.max(axis) - box.min(axis);
+            if (width <= room + Support.EPSILON || room < width * 0.75 - Support.EPSILON) {
                 continue;
             }
 
-            double value = other.choose(hit.x, hit.y, hit.z);
-            distance += Math.max(0, Math.max(box.min(other) - value, value - box.max(other)));
+            for (double shift : new double[]{box.min(axis) - footprint.min(axis), box.max(axis) - footprint.max(axis)}) {
+                Vec3 offset = middle.with(axis, Faces.snap(shift));
+                Spot spot = Spot.on(clicked, Direction.UP, offset);
+                if (backed(level, clicked, surface, clicked.above(), footprint, offset, Direction.Axis.Y, Faces.plane(clicked, box, Direction.UP), Direction.UP) && hasRoom(level, spot, placed, self)) return spot;
+            }
         }
 
-        return distance;
+        return null;
+    }
+
+    @Nullable
+    private static Spot ownSpot(Level level, BlockPos clicked, Direction face, BlockState placed) {
+        if (!Overlays.isSitter(placed)) return null;
+        BlockState under = level.getBlockState(clicked);
+        Vec3 offset = Offsets.at(level, clicked);
+        if (reactsTo(level, clicked, face, placed, under)) return Spot.on(clicked, face, offset == null ? Vec3.ZERO : offset);
+
+        for (Occupant occupant : Occupant.in(level, clicked)) {
+            if (occupant.isReal() && !occupant.pos().equals(clicked) && reactsTo(level, occupant.pos(), face, placed, occupant.state())) {
+                return Spot.on(occupant.pos(), face, occupant.offset());
+            }
+        }
+
+        return null;
+    }
+
+    public static boolean isSeat(Level level, Occupant under, Occupant block) {
+        Direction face = Support.direction(block.state()).getOpposite();
+        if (!under.isReal() || !under.pos().relative(face).equals(block.pos()) || !Overlays.isSitter(block.state())) return false;
+        return under.offset().equals(block.offset()) && reactsTo(level, under.pos(), face, block.state(), under.state());
+    }
+
+    private static boolean reactsTo(Level level, BlockPos pos, Direction face, BlockState placed, BlockState under) {
+        if (under.isAir() || Block.isShapeFullBlock(under.getShape(level, pos))) return false;
+        BlockState reacting = reaction(level, pos, face, placed, under);
+        BlockState plain = reaction(level, pos, face, placed, Blocks.STONE.defaultBlockState());
+        return reacting != plain && reacting.is(placed.getBlock()) && plain.is(placed.getBlock());
+    }
+
+    private static BlockState reaction(Level level, BlockPos pos, Direction face, BlockState placed, BlockState under) {
+        BlockState dry = placed.hasProperty(BlockStateProperties.WATERLOGGED) ? placed.setValue(BlockStateProperties.WATERLOGGED, false) : placed;
+        BlockPos aboveWorld = pos.atY(DimensionType.MAX_Y + 2);
+        BlockPos home = aboveWorld.relative(face);
+        Overlay support = new Overlay(-1, under, Vec3.ZERO, null);
+        //? if >=1.21.2 {
+        /*return OverlayContext.call(level, aboveWorld, support, () -> Placement.unassisted(level, home, () -> dry.updateShape(level, level, home, face.getOpposite(), aboveWorld, under, level.getRandom())));
+        *///?} else {
+        return OverlayContext.call(level, aboveWorld, support, () -> Placement.unassisted(level, home, () -> dry.updateShape(face.getOpposite(), under, level, home, aboveWorld)));
+        //?}
+    }
+
+    private static boolean hasRoom(Level level, Spot spot, BlockState placed, @Nullable Occupant self) {
+        return Pieces.fits(level, Occupant.real(spot.cell(), placed, spot.offset()), self, false);
+    }
+
+    @Nullable
+    private static Vec3 middleOfOpen(Level level, BlockPos clicked, Direction face, Vec3 location, BlockState placed, Surface surface, @Nullable Occupant self) {
+        Vec3 hit = location.subtract(clicked.getX(), clicked.getY(), clicked.getZ());
+        AABB box = Faces.boxAt(surface.outline(), face, hit);
+        if (box == null) return null;
+        Direction.Axis axis = face.getAxis();
+        Direction.Axis first = Faces.first(axis);
+        Direction.Axis second = Faces.second(axis);
+        int step = face.getAxisDirection().getStep();
+        double plane = step > 0 ? box.max(axis) : box.min(axis);
+        AABB footprint = footprint(placed);
+        double end = plane + step * (footprint.max(axis) - footprint.min(axis));
+        VoxelShape open = Shapes.empty();
+
+        for (AABB part : surface.outline().toAabbs()) {
+            double near = step > 0 ? part.max(axis) : part.min(axis);
+            if (Math.abs(near - plane) <= Support.EPSILON) {
+                open = Shapes.or(open, Faces.flat(part, first, second));
+            }
+        }
+
+        for (int i = 0; i < 3; i++) {
+            BlockPos cell = clicked.relative(face, i);
+            if (!level.hasChunkAt(cell)) {
+                continue;
+            }
+
+            for (Occupant occupant : Occupant.in(level, cell)) {
+                if (occupant.isSame(self) || Overlays.isSitter(occupant.state()) || occupant.state().canBeReplaced()) {
+                    continue;
+                }
+
+                for (AABB part : occupant.outline(level, clicked).toAabbs()) {
+                    if (part.max(axis) > Math.min(plane, end) + Support.EPSILON && part.min(axis) < Math.max(plane, end) - Support.EPSILON) {
+                        open = Shapes.join(open, Faces.flat(part, first, second), BooleanOp.ONLY_FIRST);
+                    }
+                }
+            }
+        }
+
+        List<AABB> rectangles = reachable(Blocklogging.maximalBoxes(open), first.choose(hit.x, hit.y, hit.z), second.choose(hit.x, hit.y, hit.z));
+        List<AABB> areas = new ArrayList<>();
+        AABB shared = common(rectangles);
+        if (shared != null) {
+            areas.add(shared);
+        }
+
+        if (self != null) {
+            rectangles.sort(Comparator.comparingDouble(area -> -area.getXsize() * area.getZsize()));
+            areas.addAll(rectangles);
+        }
+
+        for (AABB area : areas) {
+            Vec3 offset = Faces.compose(axis, Faces.depth(box, face), first, Faces.snap((area.minX + area.maxX) * 0.5 - 0.5), second, Faces.snap((area.minZ + area.maxZ) * 0.5 - 0.5));
+            if (footprint.min(first) + first.choose(offset.x, offset.y, offset.z) < area.minX - Support.EPSILON || footprint.max(first) + first.choose(offset.x, offset.y, offset.z) > area.maxX + Support.EPSILON) {
+                continue;
+            }
+
+            if (footprint.min(second) + second.choose(offset.x, offset.y, offset.z) < area.minZ - Support.EPSILON || footprint.max(second) + second.choose(offset.x, offset.y, offset.z) > area.maxZ + Support.EPSILON) {
+                continue;
+            }
+
+            if (Block.isShapeFullBlock(surface.outline()) || backed(level, clicked, surface, clicked.relative(face), footprint, offset, axis, Faces.plane(clicked, box, face), face)) return offset;
+        }
+
+        return null;
+    }
+
+    private static List<AABB> reachable(List<AABB> rectangles, double first, double second) {
+        List<AABB> reached = new ArrayList<>();
+        AABB nearest = null;
+        double distance = Double.MAX_VALUE;
+
+        for (AABB rectangle : rectangles) {
+            double gap = Math.max(0, Math.max(rectangle.minX - first, first - rectangle.maxX)) + Math.max(0, Math.max(rectangle.minZ - second, second - rectangle.maxZ));
+            if (gap < distance) {
+                distance = gap;
+                nearest = rectangle;
+            }
+        }
+
+        if (nearest == null) return reached;
+        reached.add(nearest);
+
+        for (int i = 0; i < reached.size(); i++) {
+            for (AABB rectangle : rectangles) {
+                if (!reached.contains(rectangle) && rectangle.deflate(Support.EPSILON).intersects(reached.get(i))) {
+                    reached.add(rectangle);
+                }
+            }
+        }
+
+        return reached;
+    }
+
+    @Nullable
+    private static AABB common(List<AABB> rectangles) {
+        if (rectangles.isEmpty()) return null;
+        AABB common = rectangles.get(0);
+
+        for (AABB rectangle : rectangles) {
+            if (!common.deflate(Support.EPSILON).intersects(rectangle)) return null;
+            common = common.intersect(rectangle);
+        }
+
+        return common;
+    }
+
+    public static List<Vec3> spots(Level level, BlockPos clicked, Direction face, Vec3 location, BlockState placed, Surface surface) {
+        Vec3 hit = location.subtract(clicked.getX(), clicked.getY(), clicked.getZ());
+        VoxelShape shape = surface.outline();
+        AABB box = Faces.boxAt(shape, face, hit);
+        if (box == null) return List.of();
+        box = Faces.clipObstructed(shape, box, face);
+        Direction.Axis axis = face.getAxis();
+        double depth = Faces.depth(box, face);
+        if (Block.isShapeFullBlock(shape)) return List.of(Faces.along(axis, depth));
+        double plane = Faces.plane(clicked, box, face);
+        BlockPos placedPos = clicked.relative(face);
+        AABB footprint = footprint(placed);
+
+        if (Pieces.isFixed(placed)) {
+            Vec3 spot = Faces.along(axis, depth);
+            boolean held = placed.getBlock() instanceof DoorBlock || supportedAt(box, axis, footprint, spot) || centredOn(box, axis, footprint, spot);
+            return held && backed(level, clicked, surface, placedPos, footprint, spot, axis, plane, face) ? List.of(spot) : List.of();
+        }
+
+        List<Vec3> options = candidates(box, axis, depth);
+        List<Vec3> spots = new ArrayList<>(3);
+        Vec3 core = core(level, clicked, shape, face, hit, depth);
+        boolean cored = core != null && backed(level, clicked, surface, placedPos, footprint, core, axis, plane, face);
+        if (cored && covered(shape, face, box, footprint, core)) {
+            spots.add(core);
+        }
+
+        for (Vec3 option : options) {
+            if (supportedAt(box, axis, footprint, option) && !spots.contains(option) && backed(level, clicked, surface, placedPos, footprint, option, axis, plane, face)) {
+                spots.add(option);
+            }
+        }
+
+        if (cored && !spots.contains(core)) {
+            spots.add(core);
+        }
+
+        for (Vec3 option : options) {
+            if (centredOn(box, axis, footprint, option) && !spots.contains(option) && backed(level, clicked, surface, placedPos, footprint, option, axis, plane, face)) {
+                spots.add(option);
+            }
+        }
+
+        return spots;
     }
 
     public static boolean touches(Level level, Direction face, AABB box) {
@@ -280,8 +396,8 @@ public class Surfaces {
 
     private static boolean touches(Level level, Map<BlockPos, VoxelShape> regions, Direction face, double plane, AABB box) {
         Direction.Axis axis = face.getAxis();
-        Direction.Axis first = axis == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X;
-        Direction.Axis second = axis == Direction.Axis.Z ? Direction.Axis.Y : Direction.Axis.Z;
+        Direction.Axis first = Faces.first(axis);
+        Direction.Axis second = Faces.second(axis);
         int cellAxis = (int) Math.floor(plane - face.getAxisDirection().getStep() * Support.EPSILON);
 
         for (int firstCell = (int) Math.floor(box.min(first) + Support.EPSILON); firstCell <= (int) Math.floor(box.max(first) - Support.EPSILON); firstCell++) {
@@ -307,52 +423,20 @@ public class Surfaces {
         return false;
     }
 
-    public static boolean covers(Level level, Direction face, AABB box) {
-        int step = face.getAxisDirection().getStep();
-        double plane = step > 0 ? box.min(face.getAxis()) : box.max(face.getAxis());
-        return covers(level, new HashMap<>(), face, plane, box);
-    }
-
-    private static boolean covers(Level level, Map<BlockPos, VoxelShape> regions, Direction face, double plane, AABB box) {
-        Direction.Axis axis = face.getAxis();
-        Direction.Axis first = axis == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X;
-        Direction.Axis second = axis == Direction.Axis.Z ? Direction.Axis.Y : Direction.Axis.Z;
-        int cellAxis = (int) Math.floor(plane - face.getAxisDirection().getStep() * Support.EPSILON);
-
-        for (int firstCell = (int) Math.floor(box.min(first) + Support.EPSILON); firstCell <= (int) Math.floor(box.max(first) - Support.EPSILON); firstCell++) {
-            for (int secondCell = (int) Math.floor(box.min(second) + Support.EPSILON); secondCell <= (int) Math.floor(box.max(second) - Support.EPSILON); secondCell++) {
-                BlockPos cell = cellAt(axis, cellAxis, first, firstCell, second, secondCell);
-                if (!level.hasChunkAt(cell)) return false;
-                double minFirst = Math.max(box.min(first), firstCell) - firstCell + Support.EPSILON;
-                double maxFirst = Math.min(box.max(first), firstCell + 1) - firstCell - Support.EPSILON;
-                double minSecond = Math.max(box.min(second), secondCell) - secondCell + Support.EPSILON;
-                double maxSecond = Math.min(box.max(second), secondCell + 1) - secondCell - Support.EPSILON;
-                if (maxFirst <= minFirst || maxSecond <= minSecond) {
-                    continue;
-                }
-
-                VoxelShape needed = Shapes.box(minFirst, 0, minSecond, maxFirst, 1, maxSecond);
-                if (Shapes.joinIsNotEmpty(needed, regionAt(level, regions, cell, face, plane), BooleanOp.ONLY_FIRST)) return false;
-            }
-        }
-
-        return true;
-    }
-
     private static VoxelShape regionAt(Level level, Map<BlockPos, VoxelShape> regions, BlockPos cell, Direction face, double plane) {
         VoxelShape cached = regions.get(cell);
         if (cached != null) return cached;
         Direction.Axis axis = face.getAxis();
-        Direction.Axis first = axis == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X;
-        Direction.Axis second = axis == Direction.Axis.Z ? Direction.Axis.Y : Direction.Axis.Z;
+        Direction.Axis first = Faces.first(axis);
+        Direction.Axis second = Faces.second(axis);
         int step = face.getAxisDirection().getStep();
         double at = plane - axis.choose(cell.getX(), cell.getY(), cell.getZ());
-        Surface surface = surfaceAt(level, cell, null, false);
+        Surface surface = surfaceAt(level, cell, null);
         VoxelShape faced = Shapes.empty();
 
         for (AABB box : surface.outline().toAabbs()) {
             if (Math.abs((step > 0 ? box.max(axis) : box.min(axis)) - at) <= Support.EPSILON) {
-                faced = Shapes.or(faced, flat(box, first, second));
+                faced = Shapes.or(faced, Faces.flat(box, first, second));
             }
         }
 
@@ -364,7 +448,7 @@ public class Surfaces {
 
             for (AABB box : surface.support().toAabbs()) {
                 if (box.min(axis) <= inside && inside <= box.max(axis)) {
-                    held = Shapes.or(held, flat(box, first, second));
+                    held = Shapes.or(held, Faces.flat(box, first, second));
                 }
             }
 
@@ -375,7 +459,7 @@ public class Surfaces {
 
                 for (AABB box : plate.shape().toAabbs()) {
                     if (box.min(axis) <= inside && inside <= box.max(axis)) {
-                        held = Shapes.or(held, flat(box, first, second));
+                        held = Shapes.or(held, Faces.flat(box, first, second));
                     }
                 }
             }
@@ -388,7 +472,6 @@ public class Surfaces {
         return region;
     }
 
-
     private static BlockPos cellAt(Direction.Axis axis, int axisValue, Direction.Axis first, int firstValue, Direction.Axis second, int secondValue) {
         int[] values = new int[3];
         values[axis.ordinal()] = axisValue;
@@ -398,48 +481,22 @@ public class Surfaces {
         return new BlockPos(values[0], values[1], values[2]);
     }
 
-    public static List<Vec3> candidatesFor(Level level, BlockPos clicked, Direction face, Vec3 location, BlockState placed, Surface surface) {
-        Vec3 hit = location.subtract(clicked.getX(), clicked.getY(), clicked.getZ());
-        VoxelShape shape = surface.outline();
-        AABB box = boxAt(shape, face, hit);
-        if (box == null) return List.of();
-        box = clipObstructed(shape, box, face);
-        Direction.Axis axis = face.getAxis();
-        double depth = depth(box, face);
-        if (Block.isShapeFullBlock(shape)) return List.of(along(axis, depth));
-        double plane = plane(clicked, box, face);
-        BlockPos placedPos = clicked.relative(face);
-        AABB footprint = footprint(placed);
-        List<Vec3> accepted = new ArrayList<>(3);
-        List<Vec3> options = candidates(box, axis, depth);
-        Vec3 core = core(shape, face, hit, depth);
-        addCore(options, shape, face, hit, depth);
-
-        for (Vec3 candidate : options) {
-            if ((supportedAt(box, axis, footprint, candidate) || centredOn(box, axis, footprint, candidate) || candidate.equals(core)) && backed(level, clicked, surface, placedPos, footprint, candidate, axis, plane, face)) {
-                accepted.add(candidate);
-            }
-        }
-
-        return accepted;
-    }
-
     @Nullable
     public static Vec3 restingFor(Level level, BlockPos clicked, Direction face, Vec3 location, BlockState placed, Surface surface, Vec3 offset) {
         Vec3 hit = location.subtract(clicked.getX(), clicked.getY(), clicked.getZ());
         VoxelShape shape = surface.outline();
         if (Block.isShapeFullBlock(shape)) return null;
-        AABB box = boxAt(shape, face, hit);
+        AABB box = Faces.boxAt(shape, face, hit);
         if (box == null) return null;
         Direction.Axis axis = face.getAxis();
         Vec3 candidate = switch (axis) {
-            case X -> new Vec3(depth(box, face), offset.y, offset.z);
-            case Y -> new Vec3(offset.x, depth(box, face), offset.z);
-            case Z -> new Vec3(offset.x, offset.y, depth(box, face));
+            case X -> new Vec3(Faces.depth(box, face), offset.y, offset.z);
+            case Y -> new Vec3(offset.x, Faces.depth(box, face), offset.z);
+            case Z -> new Vec3(offset.x, offset.y, Faces.depth(box, face));
         };
         AABB footprint = footprint(placed);
         if (!restsOn(box, axis, footprint, candidate)) return null;
-        if (backed(level, clicked, surface, clicked.relative(face), footprint, candidate, axis, plane(clicked, box, face), face)) return candidate;
+        if (backed(level, clicked, surface, clicked.relative(face), footprint, candidate, axis, Faces.plane(clicked, box, face), face)) return candidate;
         return null;
     }
 
@@ -460,17 +517,17 @@ public class Surfaces {
 
     private static boolean backed(Level level, BlockPos clicked, Surface surface, BlockPos placedPos, AABB footprint, Vec3 candidate, Direction.Axis axis, double plane, Direction face) {
         Vec3 centre = footprint.getCenter();
-        Vec3 point = onPlane(placedPos.getX() + centre.x + candidate.x, placedPos.getY() + centre.y + candidate.y, placedPos.getZ() + centre.z + candidate.z, axis, plane);
+        Vec3 point = Faces.onPlane(placedPos.getX() + centre.x + candidate.x, placedPos.getY() + centre.y + candidate.y, placedPos.getZ() + centre.z + candidate.z, axis, plane);
         return supports(level, clicked, surface, point, face);
     }
 
     @Nullable
     public static Vec3 centreOn(Level level, BlockPos clicked, Direction face, Vec3 location, BlockState placed) {
         Vec3 hit = location.subtract(clicked.getX(), clicked.getY(), clicked.getZ());
-        VoxelShape shape = shapeAt(level, clicked);
-        AABB box = boxAt(shape, face, hit);
+        VoxelShape shape = surfaceAt(level, clicked, null).outline();
+        AABB box = Faces.boxAt(shape, face, hit);
         if (box == null) return null;
-        box = clipObstructed(shape, box, face);
+        box = Faces.clipObstructed(shape, box, face);
         Direction.Axis axis = face.getAxis();
 
         if (Block.isShapeFullBlock(shape)) return Vec3.ZERO;
@@ -491,52 +548,35 @@ public class Surfaces {
         List<Vec3> centres = new ArrayList<>(2);
         Vec3 centred = centreOn(level, clicked, face, location, placed);
         centres.add(centred == null ? Vec3.ZERO : centred);
-        addCore(centres, shapeAt(level, clicked), face, location.subtract(clicked.getX(), clicked.getY(), clicked.getZ()), 0);
+        addCore(level, clicked, centres, surfaceAt(level, clicked, null).outline(), face, location.subtract(clicked.getX(), clicked.getY(), clicked.getZ()), 0);
 
         return centres;
     }
 
-    public static boolean fits(Level level, BlockPos pos, BlockState state, Vec3 offset) {
-        return !Overlays.collides(level, pos, OverlayShapes.of(state, offset), null, false);
-    }
-
     private static List<Vec3> candidates(AABB box, Direction.Axis axis, double depth) {
-        Direction.Axis first = null;
-        Direction.Axis second = null;
-
-        for (Direction.Axis other : Direction.Axis.values()) {
-            if (other == axis) {
-                continue;
-            }
-
-            if (first == null) {
-                first = other;
-            } else {
-                second = other;
-            }
-        }
-
+        Direction.Axis first = Faces.first(axis);
+        Direction.Axis second = Faces.second(axis);
         List<Vec3> options = new ArrayList<>(2);
-        options.add(compose(axis, depth, first, 0, second, 0));
-        options.add(compose(axis, depth, first, snap(midpoint(box, first)), second, snap(midpoint(box, second))));
+        options.add(Faces.compose(axis, depth, first, 0, second, 0));
+        options.add(Faces.compose(axis, depth, first, Faces.snap(midpoint(box, first)), second, Faces.snap(midpoint(box, second))));
 
         return options;
     }
 
-    private static void addCore(List<Vec3> options, VoxelShape shape, Direction face, Vec3 hit, double depth) {
-        Vec3 core = core(shape, face, hit, depth);
+    private static void addCore(Level level, BlockPos clicked, List<Vec3> options, VoxelShape shape, Direction face, Vec3 hit, double depth) {
+        Vec3 core = core(level, clicked, shape, face, hit, depth);
         if (core != null && !options.contains(core)) {
             options.add(core);
         }
     }
 
     @Nullable
-    private static Vec3 core(VoxelShape shape, Direction face, Vec3 hit, double depth) {
-        AABB merged = boxAt(shape, face, hit);
+    private static Vec3 core(Level level, BlockPos clicked, VoxelShape shape, Direction face, Vec3 hit, double depth) {
+        AABB merged = Faces.boxAt(shape, face, hit);
         if (merged == null) return null;
         Direction.Axis axis = face.getAxis();
-        Direction.Axis first = axis == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X;
-        Direction.Axis second = axis == Direction.Axis.Z ? Direction.Axis.Y : Direction.Axis.Z;
+        Direction.Axis first = Faces.first(axis);
+        Direction.Axis second = Faces.second(axis);
         int step = face.getAxisDirection().getStep();
         double surface = step > 0 ? merged.max(axis) : merged.min(axis);
         VoxelShape region = Shapes.empty();
@@ -547,47 +587,28 @@ public class Surfaces {
             double far = step > 0 ? box.min(axis) : box.max(axis);
 
             if (Math.abs(near - surface) <= Support.EPSILON && box.min(first) >= merged.min(first) - Support.EPSILON && box.max(first) <= merged.max(first) + Support.EPSILON && box.min(second) >= merged.min(second) - Support.EPSILON && box.max(second) <= merged.max(second) + Support.EPSILON) {
-                region = Shapes.or(region, flat(box, first, second));
+                region = Shapes.or(region, Faces.flat(box, first, second));
             } else if (Math.abs(far - surface) <= Support.EPSILON) {
-                cover = Shapes.or(cover, flat(box, first, second));
+                cover = Shapes.or(cover, Faces.flat(box, first, second));
             }
         }
 
         region = Shapes.join(region, cover, BooleanOp.ONLY_FIRST);
         if (region.isEmpty()) return null;
         List<AABB> rectangles = Blocklogging.maximalBoxes(region);
-        if (rectangles.size() < 2) return null;
-        double minFirst = 0;
-        double maxFirst = 1;
-        double minSecond = 0;
-        double maxSecond = 1;
+        if (rectangles.size() < 2) return isPost(level, clicked, face, hit) ? Faces.along(axis, depth) : null;
+        AABB common = common(rectangles);
+        return common == null ? null : Faces.compose(axis, depth, first, Faces.snap((common.minX + common.maxX) * 0.5 - 0.5), second, Faces.snap((common.minZ + common.maxZ) * 0.5 - 0.5));
+    }
 
-        for (AABB rectangle : rectangles) {
-            minFirst = Math.max(minFirst, rectangle.minX);
-            maxFirst = Math.min(maxFirst, rectangle.maxX);
-            minSecond = Math.max(minSecond, rectangle.minZ);
-            maxSecond = Math.min(maxSecond, rectangle.maxZ);
+    private static boolean isPost(Level level, BlockPos pos, Direction face, Vec3 hit) {
+        if (face.getAxis().isHorizontal()) return false;
+
+        for (Occupant occupant : Occupant.in(level, pos)) {
+            if (Connections.isConnector(occupant.state()) && reaches(occupant.outline(level, pos), face, hit)) return true;
         }
 
-        if (maxFirst - minFirst <= Support.EPSILON || maxSecond - minSecond <= Support.EPSILON) return null;
-        return compose(axis, depth, first, snap((minFirst + maxFirst) * 0.5 - 0.5), second, snap((minSecond + maxSecond) * 0.5 - 0.5));
-    }
-
-    private static VoxelShape flat(AABB box, Direction.Axis first, Direction.Axis second) {
-        return Shapes.box(box.min(first), 0, box.min(second), box.max(first), 1, box.max(second));
-    }
-
-    private static Vec3 compose(Direction.Axis axis, double depth, Direction.Axis first, double firstValue, Direction.Axis second, double secondValue) {
-        double[] values = new double[3];
-        values[axis.ordinal()] = depth;
-        values[first.ordinal()] = firstValue;
-        values[second.ordinal()] = secondValue;
-
-        return new Vec3(values[0], values[1], values[2]);
-    }
-
-    private static Vec3 along(Direction.Axis axis, double value) {
-        return compose(axis, value, axis == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X, 0, axis == Direction.Axis.Z ? Direction.Axis.Y : Direction.Axis.Z, 0);
+        return false;
     }
 
     private static boolean centredOn(AABB box, Direction.Axis axis, AABB footprint, Vec3 candidate) {
@@ -599,10 +620,26 @@ public class Surfaces {
             double shift = lateral.choose(candidate.x, candidate.y, candidate.z);
             double placed = (footprint.min(lateral) + footprint.max(lateral)) / 2 + shift;
             double surface = (box.min(lateral) + box.max(lateral)) / 2;
-            if (Math.abs(placed - surface) > Support.EPSILON) return false;
+            if (Math.abs(placed - surface) > 1 / 32d + Support.EPSILON) return false;
         }
 
         return true;
+    }
+
+    private static boolean covered(VoxelShape shape, Direction face, AABB box, AABB footprint, Vec3 spot) {
+        Direction.Axis axis = face.getAxis();
+        Direction.Axis first = Faces.first(axis);
+        Direction.Axis second = Faces.second(axis);
+        boolean positive = face.getAxisDirection().getStep() > 0;
+        VoxelShape open = Faces.flat(footprint.move(spot), first, second);
+
+        for (AABB part : shape.toAabbs()) {
+            if (Math.abs((positive ? part.max(axis) : part.min(axis)) - (positive ? box.max(axis) : box.min(axis))) <= Support.EPSILON) {
+                open = Shapes.join(open, Faces.flat(part, first, second), BooleanOp.ONLY_FIRST);
+            }
+        }
+
+        return open.isEmpty();
     }
 
     private static boolean supportedAt(AABB box, Direction.Axis axis, AABB footprint, Vec3 candidate) {
@@ -623,20 +660,14 @@ public class Surfaces {
         return (box.min(lateral) + box.max(lateral)) * 0.5 - 0.5;
     }
 
-    private static double depth(AABB box, Direction face) {
-        Direction.Axis axis = face.getAxis();
-        int step = face.getAxisDirection().getStep();
-        return snap((step > 0 ? box.max(axis) : box.min(axis)) - (step > 0 ? 1.0 : 0.0));
-    }
-
     public static boolean supports(Level level, Vec3 point, Direction face) {
         return supports(level, null, null, point, face);
     }
 
     private static boolean supports(Level level, @Nullable BlockPos known, @Nullable Surface knownSurface, Vec3 point, Direction face) {
         Direction.Axis axis = face.getAxis();
-        Direction.Axis first = axis == Direction.Axis.X ? Direction.Axis.Y : Direction.Axis.X;
-        Direction.Axis second = axis == Direction.Axis.Z ? Direction.Axis.Y : Direction.Axis.Z;
+        Direction.Axis first = Faces.first(axis);
+        Direction.Axis second = Faces.second(axis);
         int[] base = new int[3];
         base[axis.ordinal()] = (int) Math.floor(axis.choose(point.x, point.y, point.z) - face.getAxisDirection().getStep() * Support.EPSILON);
 
@@ -649,7 +680,7 @@ public class Surfaces {
                     continue;
                 }
 
-                Surface surface = knownSurface != null && cell.equals(known) ? knownSurface : surfaceAt(level, cell, null, false);
+                Surface surface = knownSurface != null && cell.equals(known) ? knownSurface : surfaceAt(level, cell, null);
                 if (backs(surface, point.subtract(cell.getX(), cell.getY(), cell.getZ()), face)) return true;
             }
         }
@@ -673,7 +704,7 @@ public class Surfaces {
 
         for (AABB box : surface.outline().toAabbs()) {
             double value = step > 0 ? box.max(axis) : box.min(axis);
-            if (Math.abs(value - at) <= Support.EPSILON && within(box, axis, local)) {
+            if (Math.abs(value - at) <= Support.EPSILON && Faces.within(box, axis, local)) {
                 faced = true;
                 break;
             }
@@ -692,169 +723,18 @@ public class Surfaces {
 
     private static boolean contains(VoxelShape shape, Direction.Axis axis, double inside, Vec3 local) {
         for (AABB box : shape.toAabbs()) {
-            if (inside > box.min(axis) && inside < box.max(axis) && within(box, axis, local)) return true;
+            if (inside > box.min(axis) && inside < box.max(axis) && Faces.within(box, axis, local)) return true;
         }
 
         return false;
     }
 
-    private static double plane(BlockPos clicked, AABB box, Direction face) {
-        Direction.Axis axis = face.getAxis();
-        return axis.choose(clicked.getX(), clicked.getY(), clicked.getZ()) + (face.getAxisDirection().getStep() > 0 ? box.max(axis) : box.min(axis));
-    }
-
-    private static Vec3 onPlane(double x, double y, double z, Direction.Axis axis, double plane) {
-        return switch (axis) {
-            case X -> new Vec3(plane, y, z);
-            case Y -> new Vec3(x, plane, z);
-            case Z -> new Vec3(x, y, plane);
-        };
-    }
-
     private static AABB footprint(BlockState state) {
-        VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
+        VoxelShape shape = OverlayShapes.still(state);
         return shape.isEmpty() ? new AABB(0.25, 0.25, 0.25, 0.75, 0.75, 0.75) : shape.bounds();
     }
 
-    private static AABB clipObstructed(VoxelShape shape, AABB box, Direction face) {
-        Direction.Axis axis = face.getAxis();
-        int step = face.getAxisDirection().getStep();
-        double surface = step > 0 ? box.max(axis) : box.min(axis);
-        AABB clipped = box;
-
-        for (AABB other : shape.toAabbs()) {
-            boolean beyond = step > 0 ? other.min(axis) >= surface - Support.EPSILON : other.max(axis) <= surface + Support.EPSILON;
-            double ownSurface = step > 0 ? other.max(axis) : other.min(axis);
-            if (!beyond || Math.abs(ownSurface - surface) <= Support.EPSILON) {
-                continue;
-            }
-
-            for (Direction.Axis lateral : Direction.Axis.values()) {
-                if (lateral == axis) {
-                    continue;
-                }
-
-                Direction.Axis across = remaining(axis, lateral);
-                if (other.min(across) > clipped.min(across) + Support.EPSILON || other.max(across) < clipped.max(across) - Support.EPSILON) {
-                    continue;
-                }
-
-                clipped = clipInterval(clipped, lateral, other.min(lateral), other.max(lateral));
-            }
-        }
-
-        return clipped;
-    }
-
-    private static Direction.Axis remaining(Direction.Axis first, Direction.Axis second) {
-        for (Direction.Axis axis : Direction.Axis.values()) {
-            if (axis != first && axis != second) return axis;
-        }
-
-        return second;
-    }
-
-    private static AABB clipInterval(AABB box, Direction.Axis axis, double from, double to) {
-        double lower = Math.max(0, from - box.min(axis));
-        double upper = Math.max(0, box.max(axis) - to);
-        if (lower <= Support.EPSILON && upper <= Support.EPSILON) return box;
-        double min = lower >= upper ? box.min(axis) : to;
-        double max = lower >= upper ? from : box.max(axis);
-        return switch (axis) {
-            case X -> new AABB(min, box.minY, box.minZ, max, box.maxY, box.maxZ);
-            case Y -> new AABB(box.minX, min, box.minZ, box.maxX, max, box.maxZ);
-            case Z -> new AABB(box.minX, box.minY, min, box.maxX, box.maxY, max);
-        };
-    }
-
-    @Nullable
-    private static AABB boxAt(VoxelShape shape, Direction face, Vec3 hit) {
-        List<AABB> boxes = shape.toAabbs();
-        if (boxes.isEmpty()) return null;
-        Direction.Axis axis = face.getAxis();
-        int step = face.getAxisDirection().getStep();
-        double surface = Double.NaN;
-
-        for (AABB box : boxes) {
-            if (!within(box, axis, hit)) {
-                continue;
-            }
-
-            double value = step > 0 ? box.max(axis) : box.min(axis);
-            if (Double.isNaN(surface) || (step > 0 ? value > surface : value < surface)) {
-                surface = value;
-            }
-        }
-
-        if (Double.isNaN(surface)) return null;
-        List<AABB> level = new ArrayList<>();
-        AABB merged = null;
-
-        for (AABB box : boxes) {
-            double value = step > 0 ? box.max(axis) : box.min(axis);
-            if (Math.abs(value - surface) > Support.EPSILON) {
-                continue;
-            }
-
-            if (merged == null && within(box, axis, hit)) {
-                merged = box;
-            } else {
-                level.add(box);
-            }
-        }
-
-        boolean grew = merged != null;
-        while (grew) {
-            grew = false;
-
-            for (int i = 0; i < level.size(); i++) {
-                AABB box = level.get(i);
-                if (touches(merged, box, axis)) {
-                    merged = merged.minmax(box);
-                    level.remove(i);
-                    grew = true;
-                    break;
-                }
-            }
-        }
-
-        return merged;
-    }
-
-    private static boolean touches(AABB first, AABB second, Direction.Axis axis) {
-        for (Direction.Axis other : Direction.Axis.values()) {
-            if (other == axis) {
-                continue;
-            }
-
-            if (first.max(other) < second.min(other) - Support.EPSILON) return false;
-            if (second.max(other) < first.min(other) - Support.EPSILON) return false;
-        }
-
-        return true;
-    }
-
-    private static boolean within(AABB box, Direction.Axis axis, Vec3 hit) {
-        for (Direction.Axis other : Direction.Axis.values()) {
-            if (other == axis) {
-                continue;
-            }
-
-            double value = other.choose(hit.x, hit.y, hit.z);
-            if (value < box.min(other) - Support.EPSILON || value > box.max(other) + Support.EPSILON) return false;
-        }
-
-        return true;
-    }
-
-    private static double snap(double value) {
-        return Math.signum(value) * Math.floor(Math.abs(value) * 16 + 0.5) / 16;
-    }
-
     public record Surface(VoxelShape outline, VoxelShape support, List<Plate> plates) {
-    }
-
-    public record Hanging(List<Vec3> offsets, boolean flush) {
     }
 
     public record Plate(VoxelShape shape, Direction face) {

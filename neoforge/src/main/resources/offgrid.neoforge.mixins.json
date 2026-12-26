@@ -5,11 +5,8 @@
   "plugin": "${mixin_plugin}",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
-    "compat.additionalplacements.VerticalSlabBlockMixin",
     "compat.gallery.GalleryEventsMixin",
-    "compat.moonrise.BlockStarLightEngineMixin",
     "compat.moonrise.NeoForgeHooksMixin",
-    "compat.quark.VerticalSlabBlockMixin",
     "compat.snowrealmagic.SnowLayerBlockMixin",
     "compat.starlight.BlockStarLightEngineMixin",
     "compat.starlight.StarLightEngineMixin"
@@ -19,7 +16,8 @@
     "ParticleEngineMixin",
     "SectionCompilerMixin",
     "compat.polytone.PaletteGridMixin",
-    "compat.sodium.LevelSliceBlockEntityMixin"
+    "compat.sodium.LevelSliceBlockEntityMixin",
+    "compat.sodium.NeoForgeModelAccessMixin"
   ],
   "injectors": {
     "defaultRequire": 1

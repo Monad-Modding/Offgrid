@@ -2,11 +2,12 @@
 package dev.tazer.offgrid.compat.create;
 
 import dev.tazer.offgrid.world.Cell;
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.Occupant;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.OffgridChunk;
-import dev.tazer.offgrid.world.OffgridIndex;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.Overlays;
+import dev.tazer.offgrid.world.Pieces;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -24,11 +25,11 @@ import java.util.List;
 public record PrintedOverlay(BlockPos pos, BlockState state, Vec3 offset, @Nullable CompoundTag tag) {
 
     public static List<PrintedOverlay> collect(BlockGetter schematic) {
-        OffgridIndex index = OffgridIndex.of(schematic);
-        if (index == null || index.isEmpty()) return List.of();
+        OffgridLevel offgrid = OffgridLevel.find(schematic);
+        if (offgrid == null || offgrid.isEmpty()) return List.of();
         List<PrintedOverlay> overlays = new ArrayList<>();
 
-        for (Long2ObjectMap.Entry<OffgridChunk> chunk : index.getChunks().long2ObjectEntrySet()) {
+        for (Long2ObjectMap.Entry<OffgridChunk> chunk : offgrid.getChunks().long2ObjectEntrySet()) {
             for (Long2ObjectMap.Entry<Cell> cell : chunk.getValue().getCells().long2ObjectEntrySet()) {
                 BlockPos pos = BlockPos.of(cell.getLongKey());
 
@@ -45,7 +46,7 @@ public record PrintedOverlay(BlockPos pos, BlockState state, Vec3 offset, @Nulla
 
     @Nullable
     public static Vec3 offsetAt(@Nullable BlockGetter schematic, BlockPos pos) {
-        Cell cell = Cells.get(schematic, pos);
+        Cell cell = OffgridLevel.findCell(schematic, pos);
         return cell == null || cell.offset() == null || Overlays.isZero(cell.offset()) ? null : cell.offset();
     }
 
@@ -54,12 +55,18 @@ public record PrintedOverlay(BlockPos pos, BlockState state, Vec3 offset, @Nulla
         BlockState placed = level.getBlockState(pos);
         if (!placed.is(printed.getBlock())) return;
         if (!Overlays.canOffset(placed)) return;
-        if (!Overlays.offsetHolds(level, pos, placed, offset)) return;
-        Cells.update(level, pos, cell -> cell.withOffset(offset));
+        Occupant block = Occupant.real(pos, placed, offset);
+        if (!Overlays.holds(level, block)) return;
+        OffgridLevel.of(level).update(pos, cell -> cell.withOffset(offset));
+        Occupant other = Pieces.placedOther(level, block);
+
+        if (other != null) {
+            OffgridLevel.of(level).update(other.pos(), cell -> cell.withOffset(offset));
+        }
     }
 
     public boolean isPlaced(Level level) {
-        for (Overlay existing : Cells.overlays(level, this.pos)) {
+        for (Overlay existing : OffgridLevel.of(level).getOverlays(this.pos)) {
             if (existing.isSamePlacement(this.state, this.offset)) return true;
         }
 
@@ -68,7 +75,7 @@ public record PrintedOverlay(BlockPos pos, BlockState state, Vec3 offset, @Nulla
 
     public boolean isPrintable(Level level) {
         if (!level.isLoaded(this.pos) || this.isPlaced(level)) return false;
-        return Overlays.survives(level, this.pos, this.state, this.offset, null, null) && !Overlays.obstructed(level, this.pos, this.state, this.offset, null);
+        return Overlays.holds(level, Occupant.planned(this.pos, this.state, this.offset)) && !Overlays.obstructed(level, Occupant.planned(this.pos, this.state, this.offset));
     }
 }
 //?}

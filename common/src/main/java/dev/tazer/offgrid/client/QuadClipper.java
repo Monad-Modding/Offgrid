@@ -63,13 +63,7 @@ public class QuadClipper {
             float[] corners = read(quad);
             int axis = direction(quad).getAxis().ordinal();
             float plane = corners[axis];
-            boolean flat = true;
-
-            for (int vertex = 1; vertex < 4; vertex++) {
-                flat &= Math.abs(corners[vertex * 5 + axis] - plane) < 1.0E-3f;
-            }
-
-            if (!flat) {
+            if (!isFlat(corners, axis, plane)) {
                 kept.add(quad);
                 continue;
             }
@@ -233,13 +227,7 @@ public class QuadClipper {
             float[] corners = read(quad);
             int axis = direction(quad).getAxis().ordinal();
             float plane = corners[axis];
-            boolean flat = true;
-
-            for (int vertex = 1; vertex < 4; vertex++) {
-                flat &= Math.abs(corners[vertex * 5 + axis] - plane) < 1.0E-3f;
-            }
-
-            VoxelShape covered = flat ? coveredFaces(host, axis, plane) : Shapes.empty();
+            VoxelShape covered = isFlat(corners, axis, plane) ? coveredFaces(host, axis, plane) : Shapes.empty();
             if (covered.isEmpty()) {
                 kept.add(quad);
                 continue;
@@ -249,6 +237,14 @@ public class QuadClipper {
         }
 
         return kept;
+    }
+
+    private static boolean isFlat(float[] corners, int axis, float plane) {
+        for (int vertex = 1; vertex < 4; vertex++) {
+            if (Math.abs(corners[vertex * 5 + axis] - plane) >= 1.0E-3f) return false;
+        }
+
+        return true;
     }
 
     private static VoxelShape coveredFaces(List<AABB> host, int axis, float plane) {
@@ -398,7 +394,7 @@ public class QuadClipper {
 
     private static boolean samePosition(float[] first, int firstOffset, float[] second, int secondOffset) {
         for (int component = 0; component < 3; component++) {
-            if (Math.abs(first[firstOffset + component] - second[secondOffset + component]) > 1.0E-4f) return false;
+            if (Math.abs(first[firstOffset + component] - second[secondOffset + component]) > 1.0E-5f) return false;
         }
 
         return true;

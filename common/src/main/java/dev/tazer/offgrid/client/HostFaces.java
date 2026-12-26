@@ -1,12 +1,16 @@
 package dev.tazer.offgrid.client;
 
+import dev.tazer.offgrid.world.Offsets;
+import dev.tazer.offgrid.world.Overlays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 //? if >=26 {
 /*import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
@@ -42,7 +46,7 @@ public class HostFaces extends AbstractList<AABB> {
         this.bounds = List.copyOf(bounds);
     }
 
-    public static List<AABB> of(BlockState host, BlockPos pos, List<AABB> fallback) {
+    public static List<AABB> of(BlockGetter getter, BlockState host, BlockPos pos, Vec3 offset, List<AABB> fallback) {
         if (host.getRenderShape() != RenderShape.MODEL) return fallback;
         //? if >=26 {
         /*BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(host);
@@ -55,7 +59,7 @@ public class HostFaces extends AbstractList<AABB> {
             CACHE.put(host, cached);
         }
 
-        return cached.faces() == null ? fallback : cached.faces();
+        return cached.faces() == null ? fallback : cached.faces().moved(Offsets.ofModel(getter, pos, host).subtract(offset));
     }
 
     //? if >=26 {
@@ -63,39 +67,54 @@ public class HostFaces extends AbstractList<AABB> {
     private static HostFaces compute(BlockState host, BlockPos pos, BlockStateModel model) {
         List<Face> faces = new ArrayList<>();
         List<BlockStateModelPart> parts = new ArrayList<>();
+        boolean drawn = false;
         model.collectParts(RandomSource.create(host.getSeed(pos)), parts);
 
         for (BlockStateModelPart part : parts) {
             for (Direction side : SIDES) {
-                add(faces, part.getQuads(side));
+                drawn |= add(faces, part.getQuads(side));
             }
         }
 
-        return faces.isEmpty() ? null : new HostFaces(faces);
+        return drawn ? new HostFaces(faces) : null;
     }
     *///?} else {
     @Nullable
     private static HostFaces compute(BlockState host, BlockPos pos, BakedModel model) {
         List<Face> faces = new ArrayList<>();
         RandomSource random = RandomSource.create();
+        boolean drawn = false;
         long seed = host.getSeed(pos);
 
         for (Direction side : SIDES) {
             random.setSeed(seed);
-            add(faces, model.getQuads(host, side, random));
+            drawn |= add(faces, model.getQuads(host, side, random));
         }
 
-        return faces.isEmpty() ? null : new HostFaces(faces);
+        return drawn ? new HostFaces(faces) : null;
     }
     //?}
 
-    private static void add(List<Face> faces, List<BakedQuad> quads) {
+    private static boolean add(List<Face> faces, List<BakedQuad> quads) {
         for (BakedQuad quad : quads) {
             Face face = QuadClipper.face(quad);
             if (face != null) {
                 faces.add(face);
             }
         }
+
+        return !quads.isEmpty();
+    }
+
+    private HostFaces moved(Vec3 offset) {
+        if (this.faces.isEmpty() || Overlays.isZero(offset)) return this;
+        List<Face> moved = new ArrayList<>(this.faces.size());
+
+        for (Face face : this.faces) {
+            moved.add(face.moved(offset));
+        }
+
+        return new HostFaces(moved);
     }
 
     public List<Face> getFaces() {
@@ -116,6 +135,17 @@ public class HostFaces extends AbstractList<AABB> {
     }
 
     public record Face(int axis, float plane, float[] points, float winding) {
+
+        private Face moved(Vec3 offset) {
+            float[] shift = {(float) offset.x, (float) offset.y, (float) offset.z};
+            float[] points = this.points.clone();
+
+            for (int i = 0; i < points.length; i++) {
+                points[i] += shift[i % 3];
+            }
+
+            return new Face(this.axis, this.plane + shift[this.axis], points, this.winding);
+        }
 
         public AABB bounds() {
             double[] min = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};

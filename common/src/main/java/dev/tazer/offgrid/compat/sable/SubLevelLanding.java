@@ -55,7 +55,7 @@ public class SubLevelLanding {
         AssembledCell.landAll(this.target, this.cells, this.moved, this.transform::apply, state -> state.rotate(rotation), offset -> AssembledCell.rotate(offset, rotation));
 
         for (Map.Entry<BlockPos, Direction.Axis> slab : this.slabs.entrySet()) {
-            MixedSlabs.rotate(this.target, slab.getKey(), slab.getValue(), rotation);
+            MixedSlabs.turn(this.target, slab.getKey(), rotation.rotate(Direction.get(Direction.AxisDirection.POSITIVE, slab.getValue())), state -> state.rotate(rotation));
         }
     }
 }

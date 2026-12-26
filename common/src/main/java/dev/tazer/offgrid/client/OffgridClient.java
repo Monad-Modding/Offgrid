@@ -6,7 +6,7 @@ import dev.tazer.offgrid.network.OpenOverlaySign;
 import dev.tazer.offgrid.network.SurfaceOffsetSync;
 import dev.tazer.offgrid.world.Blocklogging;
 import dev.tazer.offgrid.world.Cell;
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.Overlays;
 import dev.tazer.offgrid.world.SurfaceMounted;
@@ -24,7 +24,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.Vec3;
 //? if <26 {
+import dev.tazer.offgrid.compat.Integrations;
 import dev.tazer.offgrid.compat.create.CarriedOverlays;
+import dev.tazer.offgrid.compat.flywheel.MovedVisuals;
 //?}
 //? if >=26.3 {
 /*import net.minecraft.world.level.block.entity.SignTextSlot;
@@ -37,7 +39,7 @@ import java.util.Locale;
 public class OffgridClient {
 
     public static void init() {
-        Cells.setClientListener(ClientCells::markDirty);
+        OffgridLevel.setClientListener(ClientCells::markDirty);
         OffgridNetwork.CHUNK.setClientHandler(ClientCells::applyChunk);
         OffgridNetwork.CELL.setClientHandler(ClientCells::applyCell);
         OffgridNetwork.EVENT.setClientHandler(ClientCells::applyEvent);
@@ -48,11 +50,14 @@ public class OffgridClient {
         OffgridNetwork.MOVING_CELL.setClientHandler(ClientCells::applyMovingCell);
         //? if <26 {
         OffgridNetwork.CARRIED_CELL.setClientHandler(packet -> CarriedOverlays.apply(Minecraft.getInstance().level, packet));
+        if (Integrations.isLoaded(Integrations.FLYWHEEL)) {
+            ClientCells.addDirtyListener(MovedVisuals::remove);
+        }
         //?}
     }
 
     public static List<String> debugLines(Level level, BlockPos pos) {
-        Cell cell = Cells.get(level, pos);
+        Cell cell = OffgridLevel.of(level).getCell(pos);
         if (cell == null || cell.isEmpty()) return List.of();
         List<String> lines = new ArrayList<>();
 
@@ -107,10 +112,6 @@ public class OffgridClient {
         ClientLevel level = Minecraft.getInstance().level;
         if (level != null && level.getEntity(packet.entity()) instanceof SurfaceMounted mounted) {
             mounted.offgrid$setSurfaceOffset(packet.offset());
-
-            if (mounted instanceof HangingEntity hanging) {
-                hanging.getPositionCodec().setBase(Vec3.atLowerCornerOf(hanging.getPos()).add(packet.offset()));
-            }
         }
     }
 
@@ -119,7 +120,7 @@ public class OffgridClient {
         ClientLevel level = minecraft.level;
         if (level == null) return;
         BlockPos pos = BlockPos.of(packet.pos());
-        Overlay overlay = Cells.find(level, pos, packet.id());
+        Overlay overlay = OffgridLevel.of(level).getOverlay(pos, packet.id());
         if (overlay == null) return;
         BlockEntity blockEntity = overlay.materialize(level, pos);
         if (blockEntity instanceof SignBlockEntity sign) {

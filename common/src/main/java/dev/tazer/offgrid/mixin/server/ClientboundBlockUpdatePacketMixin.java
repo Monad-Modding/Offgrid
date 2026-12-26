@@ -1,6 +1,6 @@
 package dev.tazer.offgrid.mixin.server;
 
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.OverlayContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
@@ -27,7 +27,7 @@ public abstract class ClientboundBlockUpdatePacketMixin {
     @Inject(method = "<init>(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)V", at = @At("TAIL"))
     private void offgrid$sendRealState(BlockGetter getter, BlockPos pos, CallbackInfo ci) {
         if (getter instanceof Level level && OverlayContext.isActiveAt(level, pos)) {
-            this.blockState = Cells.realState(level, pos);
+            this.blockState = OffgridLevel.of(level).getRealState(pos);
         }
     }
 
@@ -35,7 +35,7 @@ public abstract class ClientboundBlockUpdatePacketMixin {
     private void offgrid$sendRealGivenState(BlockPos pos, BlockState state, CallbackInfo ci) {
         OverlayContext.Frame frame = OverlayContext.current();
         if (frame != null && frame.getLevel() instanceof ServerLevel level && frame.getHost().equals(pos)) {
-            this.blockState = Cells.realState(level, pos);
+            this.blockState = OffgridLevel.of(level).getRealState(pos);
         }
     }
 }

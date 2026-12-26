@@ -12,12 +12,17 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+//? if >=26.4 {
+/*import net.minecraft.commands.CommandPermissionLevels;
+*///?}
 
 public class OffgridCommand {
 
     public static LiteralArgumentBuilder<CommandSourceStack> build() {
         return Commands.literal("offgrid")
-                //? if >=26 {
+                //? if >=26.4 {
+                /*.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                *///?} else if >=26 {
                 /*.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 *///?} else {
                 .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -29,7 +34,7 @@ public class OffgridCommand {
     private static int inspect(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         BlockPos pos = BlockPosArgument.getLoadedBlockPos(context, "pos");
         ServerLevel level = context.getSource().getLevel();
-        Cell cell = Cells.get(level, pos);
+        Cell cell = OffgridLevel.of(level).getCell(pos);
         if (cell == null) {
             context.getSource().sendSuccess(() -> Component.translatable("commands.offgrid.inspect.empty", pos.toShortString()), false);
             return 0;
@@ -47,7 +52,7 @@ public class OffgridCommand {
     private static int clear(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         BlockPos pos = BlockPosArgument.getLoadedBlockPos(context, "pos");
         ServerLevel level = context.getSource().getLevel();
-        int count = Cells.overlays(level, pos).size();
+        int count = OffgridLevel.of(level).getOverlays(pos).size();
         Overlays.destroyAll(level, pos);
         Offsets.set(level, pos, null);
         context.getSource().sendSuccess(() -> Component.translatable("commands.offgrid.clear", count, pos.toShortString()), true);

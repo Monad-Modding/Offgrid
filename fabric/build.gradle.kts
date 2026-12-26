@@ -15,6 +15,7 @@ dependencies {
     integration("sodium")?.let { compileOnly("net.caffeinemc:sodium-fabric:$it") { isTransitive = false } }
     integration("resourcefullib")?.let { compileOnly("maven.modrinth:resourceful-lib:$it") { isTransitive = false } }
     integration("lithium")?.let { compileOnly("maven.modrinth:lithium:$it") { isTransitive = false } }
+    integration("fastitemframes")?.let { compileOnly("maven.modrinth:fast-item-frames:$it") { isTransitive = false } }
     integration("jade")?.let { compileOnly("maven.modrinth:jade:$it") { isTransitive = false } }
     integration("scalablelux")?.let { compileOnly("maven.modrinth:scalablelux:$it") { isTransitive = false } }
     integration("moonrise")?.let { compileOnly("maven.modrinth:moonrise-opt:$it") { isTransitive = false } }
@@ -27,11 +28,9 @@ loom {
     runs {
         register("data") {
             inherit(getByName("server"))
-            name("Data Generation")
-            vmArg("-Dfabric-api.datagen")
-            vmArg("-Dfabric-api.datagen.output-dir=${generatedResources.absolutePath}")
-            vmArg("-Dfabric-api.datagen.modid=${mod("id")}")
-            runDir("build/datagen")
+            displayName = "Data Generation"
+            jvmArguments.addAll("-Dfabric-api.datagen", "-Dfabric-api.datagen.output-dir=${generatedResources.absolutePath}", "-Dfabric-api.datagen.modid=${mod("id")}")
+            runDirectory = layout.projectDirectory.dir("build/datagen")
         }
     }
 }

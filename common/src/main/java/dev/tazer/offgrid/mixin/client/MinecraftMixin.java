@@ -3,7 +3,7 @@ package dev.tazer.offgrid.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import dev.tazer.offgrid.world.Cells;
+import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.OverlayContext;
 import dev.tazer.offgrid.world.OverlayHitResult;
@@ -21,7 +21,7 @@ public abstract class MinecraftMixin {
             return;
         }
 
-        Overlay overlay = Cells.find(minecraft.level, hit.getBlockPos(), hit.getOverlayId());
+        Overlay overlay = OffgridLevel.of(minecraft.level).getOverlay(hit.getBlockPos(), hit.getOverlayId());
         if (overlay == null) {
             original.call();
             return;
