@@ -6,8 +6,11 @@ import dev.tazer.offgrid.slab.MixedSlabBlock;
 import dev.tazer.offgrid.slab.MixedSlabBlockEntity;
 import dev.tazer.offgrid.world.OffgridChunk;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -18,6 +21,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -90,6 +94,11 @@ public class NeoForgePlatform implements Platform {
         return new NeoForgeMixedSlabBlockEntity(pos, state);
     }
     //?}
+
+    @Override
+    public boolean clickBlock(Player miner, BlockPos pos, Direction face) {
+        return !CommonHooks.onLeftClickBlock(miner, pos, face, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK).getUseItem().isFalse();
+    }
 
     @Override
     public <T> void sendToServer(PacketType<T> type, T packet) {

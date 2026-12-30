@@ -64,6 +64,8 @@ public class Offsets {
         if (getter == null || !state.hasOffsetFunction() || isOffThread(getter)) return offset;
         boolean upper = state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER;
         BlockPos support = upper ? pos.below(2) : pos.below();
+        if (getter.isOutsideBuildHeight(support)) return offset;
+
         BlockState below = getter.getBlockState(support);
         if (below.isAir() || !below.getBlock().hasDynamicShape() && below.isCollisionShapeFullBlock(getter, pos.below())) return offset;
         if (getter instanceof LonePlace || Support.direction(state) == Direction.UP) return offset;

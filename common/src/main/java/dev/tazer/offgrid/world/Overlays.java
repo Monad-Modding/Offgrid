@@ -116,7 +116,7 @@ public class Overlays {
         Occupant swung = new Occupant(block.pos(), requested, block.offset(), block.overlay());
         Occupant other = Pieces.placedOther(level, block);
         if (!reachesInto(level, block, swung) && (other == null || !reachesInto(level, other, Pieces.other(swung)))) return requested;
-        BlockState stuck = requested.setValue(BlockStateProperties.OPEN, open);
+        BlockState stuck = open ? requested.setValue(BlockStateProperties.OPEN, true) : Support.closed(requested);
         Swing.stick(block.pos());
 
         if (stuck == state) {
@@ -150,21 +150,24 @@ public class Overlays {
 
     private static boolean reachesInto(Level level, Occupant block, Occupant changed) {
         return OverlayContext.outside(() -> {
-            List<Occupant> before = blockers(level, block, block.outline(level), block, true);
+            List<Occupant> before = blockers(level, block, block.filled(level), block, true);
             List<Occupant> carried = new ArrayList<>(List.of(block));
             Settling.gatherAbove(level, carried);
 
-            for (Occupant blocker : blockers(level, changed, changed.outline(level), block, true)) {
-                boolean cut = block.isReal() && blocker.pos().equals(block.pos()) && Blocklogging.of(blocker.state(), changed.state(), blocker.offset()) != null;
-                if (!cut && !before.contains(blocker) && !carried.contains(blocker)) return true;
+            for (Occupant blocker : blockers(level, changed, changed.filled(level), block, true)) {
+                if (!cuts(changed, blocker) && !before.contains(blocker) && !carried.contains(blocker)) return true;
             }
 
             return false;
         });
     }
 
+    public static boolean cuts(Occupant block, Occupant other) {
+        return block.isReal() && other.pos().equals(block.pos()) && Blocklogging.of(other.state(), block.state(), other.offset()) != null;
+    }
+
     private static boolean obstructedInWorld(Level level, Occupant block) {
-        VoxelShape shape = block.outline(level);
+        VoxelShape shape = block.filled(level);
         if (shape.isEmpty()) return false;
 
         for (Overlay existing : OffgridLevel.of(level).getOverlays(block.pos())) {
@@ -175,7 +178,7 @@ public class Overlays {
     }
 
     public static boolean collides(Level level, Occupant block, @Nullable Occupant self, boolean sitters) {
-        return !OverlayContext.outside(() -> blockers(level, block, OverlayShapes.of(block.state(), block.offset()), self, sitters)).isEmpty();
+        return !OverlayContext.outside(() -> blockers(level, block, block.inOwnSpace(OverlayShapes.of(block.state(), block.offset())), self, sitters)).isEmpty();
     }
 
     public static List<Occupant> blockers(Level level, Occupant block, VoxelShape shape, @Nullable Occupant self, boolean sitters) {
@@ -203,7 +206,7 @@ public class Overlays {
                     continue;
                 }
 
-                VoxelShape other = solidOutline(level, occupant).move(occupant.pos().getX() - pos.getX(), occupant.pos().getY() - pos.getY(), occupant.pos().getZ() - pos.getZ());
+                VoxelShape other = occupant.inOwnSpace(solidOutline(level, occupant)).move(occupant.pos().getX() - pos.getX(), occupant.pos().getY() - pos.getY(), occupant.pos().getZ() - pos.getZ());
                 if (!overlap(shape, other) || !overlap(standing, occupant.shifted(level, pos)) || Surfaces.isSeat(level, occupant, block)) {
                     continue;
                 }
@@ -225,9 +228,9 @@ public class Overlays {
     public static boolean crowds(Level level, BlockPos pos, BlockState state) {
         Occupant self = Occupant.real(pos, OffgridLevel.of(level).getRealState(pos), Vec3.ZERO);
         Occupant placed = Occupant.real(pos, state, Vec3.ZERO);
-        List<Occupant> before = blockers(level, self, self.state().canBeReplaced() ? Shapes.empty() : self.outline(level), self, true);
+        List<Occupant> before = blockers(level, self, self.state().canBeReplaced() ? Shapes.empty() : self.filled(level), self, true);
 
-        for (Occupant blocker : blockers(level, placed, OverlayShapes.of(state, Vec3.ZERO), self, true)) {
+        for (Occupant blocker : blockers(level, placed, placed.inOwnSpace(OverlayShapes.of(state, Vec3.ZERO)), self, true)) {
             if (!before.contains(blocker)) return true;
         }
 
@@ -622,7 +625,7 @@ public class Overlays {
     }
 
     private static boolean blockedByHost(ServerLevel level, Occupant block) {
-        for (Occupant blocker : OverlayContext.outside(() -> blockers(level, block, block.outline(level), block, true))) {
+        for (Occupant blocker : OverlayContext.outside(() -> blockers(level, block, block.filled(level), block, true))) {
             if (blocker.isReal() && blocker.pos().equals(block.pos())) return true;
         }
 
@@ -709,8 +712,8 @@ public class Overlays {
         Vec3 stored = Offsets.at(level, pos);
         BlockPos aside = Spot.within(pos, resident, stored == null ? Vec3.ZERO : stored).cell();
         if (!offgrid.hasRoom(aside) || aside.equals(pos) && state.is(OffgridTags.NO_OVERLAYS)) return false;
-        VoxelShape shape = state.getFluidState().isEmpty() ? OverlayShapes.of(state, offset) : Shapes.block();
-        VoxelShape residentShape = Occupant.real(pos, resident, stored == null ? Vec3.ZERO : stored).outline(level);
+        VoxelShape shape = state.getFluidState().isEmpty() ? Occupant.real(pos, state, offset).inOwnSpace(OverlayShapes.of(state, offset)) : Shapes.block();
+        VoxelShape residentShape = Occupant.real(pos, resident, stored == null ? Vec3.ZERO : stored).filled(level);
         return !Shapes.joinIsNotEmpty(shape, residentShape, BooleanOp.AND);
     }
 

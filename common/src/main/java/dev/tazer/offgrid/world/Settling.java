@@ -35,8 +35,11 @@ public class Settling {
             if (spot != null && isLevel(spot.from(block.pos()), block.offset(), support.getAxis())) return spot.from(block.pos());
         }
 
-        boolean stays = Support.holds(level, block) && Overlays.blockers(level, block, block.outline(level), block, false).isEmpty();
-        return stays ? block.offset() : null;
+        for (Occupant blocker : Overlays.blockers(level, block, block.filled(level), block, false)) {
+            if (!Overlays.cuts(block, blocker)) return null;
+        }
+
+        return Support.holds(level, block) ? block.offset() : null;
     }
 
     @Nullable
@@ -87,7 +90,7 @@ public class Settling {
         Occupant rested = block.at(rest);
 
         for (Occupant other : moving) {
-            if (!includes(carried, other) && Overlays.overlap(rested.outline(level), other.outline(level, block.pos()))) {
+            if (!includes(carried, other) && Overlays.overlap(rested.filled(level), other.filled(level, block.pos()))) {
                 destroy(level, block);
 
                 if (!other.state().is(block.state().getBlock())) {
@@ -101,7 +104,7 @@ public class Settling {
         List<Occupant> ahead = new ArrayList<>(moving);
         ahead.add(rested);
 
-        for (Occupant other : Overlays.blockers(level, block, rested.outline(level), block, true)) {
+        for (Occupant other : Overlays.blockers(level, block, rested.filled(level), block, true)) {
             if (carried.contains(other) || !isThere(level, other) || includes(ahead, Pieces.first(level, other))) {
                 continue;
             }

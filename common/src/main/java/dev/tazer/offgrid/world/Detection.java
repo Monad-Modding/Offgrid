@@ -59,7 +59,10 @@ public class Detection {
 
     public static boolean isPart(BlockState state) {
         if (state.hasProperty(BlockStateProperties.BED_PART)) return true;
-        return state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && !standsOnStone(state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER), Direction.UP);
+        if (!state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) return false;
+        BlockState lower = state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER);
+
+        return !standsOnStone(lower, Direction.UP) || isLoose(lower);
     }
 
     private static Detected of(BlockState state) {
@@ -342,8 +345,7 @@ public class Detection {
         for (BlockState state : block.getStateDefinition().getPossibleStates()) {
             place.put(null);
             if (state.canSurvive(place, LonePlace.CENTRE)) {
-                sides.clear();
-                return false;
+                continue;
             }
 
             Direction only = null;

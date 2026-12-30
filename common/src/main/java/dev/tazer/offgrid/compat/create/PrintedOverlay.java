@@ -1,6 +1,7 @@
 //? if <26 {
 package dev.tazer.offgrid.compat.create;
 
+import dev.tazer.offgrid.OffgridTags;
 import dev.tazer.offgrid.world.Cell;
 import dev.tazer.offgrid.world.Occupant;
 import dev.tazer.offgrid.world.OffgridLevel;
@@ -54,7 +55,7 @@ public record PrintedOverlay(BlockPos pos, BlockState state, Vec3 offset, @Nulla
         if (!level.isLoaded(pos)) return;
         BlockState placed = level.getBlockState(pos);
         if (!placed.is(printed.getBlock())) return;
-        if (!Overlays.canOffset(placed)) return;
+        if (placed.is(OffgridTags.NEVER_OFFGRID)) return;
         Occupant block = Occupant.real(pos, placed, offset);
         if (!Overlays.holds(level, block)) return;
         OffgridLevel.of(level).update(pos, cell -> cell.withOffset(offset));

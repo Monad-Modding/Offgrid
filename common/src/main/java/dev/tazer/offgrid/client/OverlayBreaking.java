@@ -3,6 +3,7 @@ package dev.tazer.offgrid.client;
 import dev.tazer.offgrid.mixin.client.MultiPlayerGameModeAccessor;
 import dev.tazer.offgrid.network.BreakOverlay;
 import dev.tazer.offgrid.network.OffgridNetwork;
+import dev.tazer.offgrid.platform.Services;
 import dev.tazer.offgrid.world.OffgridLevel;
 import dev.tazer.offgrid.world.Overlay;
 import dev.tazer.offgrid.world.OverlayContext;
@@ -48,17 +49,26 @@ public class OverlayBreaking {
         if (overlay == null || !mayBreak(minecraft, level, player, host, overlay)) return false;
 
         if (player.getAbilities().instabuild) {
-            send(host, overlay, BreakOverlay.Phase.FINISH);
-            destroy(minecraft, level, host, overlay);
+            if (click(level, player, hit, overlay)) {
+                send(host, overlay, BreakOverlay.Phase.FINISH);
+                destroy(minecraft, level, host, overlay);
+            }
+
             ((MultiPlayerGameModeAccessor) minecraft.gameMode).offgrid$setDestroyDelay(5);
 
             return true;
         }
 
         if (isTarget(host, overlay.getId())) return true;
-        stop();
+        minecraft.gameMode.stopDestroyBlock();
         target = hit;
         send(host, overlay, BreakOverlay.Phase.START);
+
+        if (!click(level, player, hit, overlay)) {
+            stop();
+            return true;
+        }
+
         OverlayContext.run(level, host, overlay, () -> overlay.getState().attack(level, host, player));
         float perTick = OverlayContext.call(level, host, overlay, () -> overlay.getState().getDestroyProgress(player, level, host));
         if (perTick >= 1) {
@@ -122,6 +132,10 @@ public class OverlayBreaking {
         target = null;
         progress = 0;
         ticks = 0;
+    }
+
+    private static boolean click(ClientLevel level, LocalPlayer player, OverlayHitResult hit, Overlay overlay) {
+        return OverlayContext.call(level, hit.getBlockPos(), overlay, () -> Services.PLATFORM.clickBlock(player, hit.getBlockPos(), hit.getDirection()));
     }
 
     private static boolean mayBreak(Minecraft minecraft, ClientLevel level, LocalPlayer player, BlockPos host, Overlay overlay) {

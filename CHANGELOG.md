@@ -1,24 +1,8 @@
-- Added support for Minecraft 26.4
-- Added an API for other mods
-- Added `offgrid:never_offgrid` block and entity tag, and `offgrid:no_overlays` block tag
-- Added world migration to newer versions
-- Offgrid now recognises most blocks by itself, including modded ones. It can be turned off in the config, and the `offgrid:never_offgrid` tag excludes bloc ks and entities
-- Blocks shift back to their spot instead of breaking when what they stand on changes
-- Doors, beds, tall plants, dripstone and hanging vines can be placed on partial blocks
-- Fences and walls can go into stairs, and fences, walls, panes, bars and chains into trapdoors
-- Carpets and snow lie on the lower step of stairs
-- Snow now settles under fences, walls and chains that stand above a slab, and snow and fire settle on dirt paths and farmland
-- Doors, trapdoors and gates stay as they are when they would swing into another block
-- The maximum number of blocks in one space is now configurable
-- Fixed mixed slabs losing the wrong half on slow servers
-- Fixed copper in mixed slabs ageing too fast
-- Fixed wind charges destroying blocks that share a space
-- Fixed levers, daylight sensors and other redstone sources not working after being pushed on a slab or stair
-- Fixed snow only gathering on the top fence of a stack
-- Fixed pressure plates on partial blocks
-- Fixed a third button or torch not fitting on the walls around the same space
-- Fixed blocks not going on the sides of chains and dripstone
-- Fixed mixed slabs not turning with Create contraptions
-- Fixed mixed slabs losing their halves with Create's Schematicannon
-- Fixed signs on the sides of stairs being out of place
-- Fixed overlayed blocks making no sound when mining
+- Fixed crash with some mods that check the shape of plants and other randomly offset blocks
+- Fixed some blocks being drawn in the wrong place with Sodium or Embeddium
+- Fixed some blocks not being placeable
+- Fixed some blocks being refused when clicking certain parts of another block
+- Fixed some wall-mounted blocks not going on partial blocks
+- Fixed trapdoors sometimes breaking when opened
+- Fixed /fill, /setblock and structure blocks not replacing blocks that share a space, such as glass panes in slabs
+- Fixed tools and mods that react when you start mining a block ignoring blocks that share a space

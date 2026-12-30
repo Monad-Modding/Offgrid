@@ -106,7 +106,7 @@ public class Surfaces {
 
     private static boolean givesWay(Level level, Occupant layer, @Nullable Occupant self) {
         if (self == null || !Layers.isLayer(layer.state())) return false;
-        return Shapes.joinIsNotEmpty(layer.outline(level, self.pos()), self.outline(level), BooleanOp.AND);
+        return Shapes.joinIsNotEmpty(layer.filled(level, self.pos()), self.filled(level), BooleanOp.AND);
     }
 
     public static BlockPos touched(BlockPos clicked, Direction face, Vec3 location) {
@@ -134,7 +134,7 @@ public class Surfaces {
                 continue;
             }
 
-            Vec3 point = new Vec3(Math.max(box.minX, Math.min(box.maxX, location.x)), Math.max(box.minY, Math.min(box.maxY, location.y)), Math.max(box.minZ, Math.min(box.maxZ, location.z)));
+            Vec3 point = closest(box, location);
             double gap = point.distanceToSqr(location);
             if (gap < distance) {
                 nearest = point;
@@ -143,6 +143,55 @@ public class Surfaces {
         }
 
         return nearest;
+    }
+
+    private static Vec3 closest(AABB box, Vec3 location) {
+        return new Vec3(Math.max(box.minX, Math.min(box.maxX, location.x)), Math.max(box.minY, Math.min(box.maxY, location.y)), Math.max(box.minZ, Math.min(box.maxZ, location.z)));
+    }
+
+    public static List<Spot> spotsNear(Level level, BlockPos clicked, Direction face, Vec3 location, BlockState state) {
+        List<Vec3> points = new ArrayList<>();
+        List<Spot> spots = new ArrayList<>();
+
+        for (AABB part : surfaceAt(level, clicked, null).outline().toAabbs()) {
+            points.add(closest(part.move(clicked), location).with(face.getAxis(), Faces.plane(clicked, part, face)));
+        }
+
+        points.sort(Comparator.comparingDouble(point -> point.distanceToSqr(location)));
+
+        for (Vec3 point : points) {
+            Spot spot = spotFor(level, clicked, face, point, state, null);
+            if (spot == null) {
+                spot = slidOnto(level, clicked, face, point, Support.closed(state));
+            }
+
+            if (spot != null) {
+                spots.add(spot);
+            }
+        }
+
+        return spots;
+    }
+
+    @Nullable
+    private static Spot slidOnto(Level level, BlockPos clicked, Direction face, Vec3 location, BlockState placed) {
+        Surface surface = surfaceAt(level, clicked, face, location, null);
+        AABB box = Faces.boxAt(surface.outline(), face, location.subtract(clicked.getX(), clicked.getY(), clicked.getZ()));
+        if (box == null || Pieces.isFixed(placed)) return null;
+        box = Faces.clipObstructed(surface.outline(), box, face);
+        Direction.Axis axis = face.getAxis();
+        AABB footprint = footprint(placed);
+        Vec3 offset = Faces.compose(axis, Faces.depth(box, face), Faces.first(axis), slide(box, Faces.first(axis), footprint), Faces.second(axis), slide(box, Faces.second(axis), footprint));
+        if (!backed(level, clicked, surface, clicked.relative(face), footprint, offset, axis, Faces.plane(clicked, box, face), face)) return null;
+        Spot spot = Spot.on(clicked, face, offset);
+
+        return hasRoom(level, spot, placed, null) ? spot : null;
+    }
+
+    private static double slide(AABB box, Direction.Axis lateral, AABB footprint) {
+        double lowest = box.min(lateral) - footprint.min(lateral);
+        double highest = box.max(lateral) - footprint.max(lateral);
+        return lowest > highest ? (lowest + highest) / 2 : Math.max(lowest, Math.min(highest, 0));
     }
 
     @Nullable
@@ -385,13 +434,18 @@ public class Surfaces {
             }
         }
 
+        for (Vec3 option : options) {
+            if (restsOn(box, axis, footprint, option) && !spots.contains(option) && backed(level, clicked, surface, placedPos, footprint, option, axis, plane, face)) {
+                spots.add(option);
+            }
+        }
+
         return spots;
     }
 
-    public static boolean touches(Level level, Direction face, AABB box) {
-        int step = face.getAxisDirection().getStep();
-        double plane = step > 0 ? box.min(face.getAxis()) : box.max(face.getAxis());
-        return touches(level, new HashMap<>(), face, plane, box);
+    public static boolean touches(Level level, BlockPos pos, Direction face, AABB box) {
+        Vec3 surface = Vec3.atCenterOf(pos).relative(face.getOpposite(), 0.5);
+        return touches(level, new HashMap<>(), face, face.getAxis().choose(surface.x, surface.y, surface.z), box);
     }
 
     private static boolean touches(Level level, Map<BlockPos, VoxelShape> regions, Direction face, double plane, AABB box) {

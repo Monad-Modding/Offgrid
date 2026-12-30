@@ -179,10 +179,27 @@ public class Placement {
         Decision decision = planAgainst(context, state, settings);
         if (decision.kind() != Kind.FAIL) return decision;
         BlockState plain = placementState(item, context, Plan.unassisted(level, context.getClickedPos()));
-        if (plain == null) return decision;
-        Decision fallback = plain == state ? decision : planAgainst(context, plain, settings);
-        if (fallback.kind() == Kind.VANILLA) return Decision.PLAIN_DECISION;
-        return fallback == Decision.UNHELD_DECISION && restsOnGrid(level, context.getClickedPos(), plain) ? Decision.PLAIN_DECISION : fallback;
+        if (plain != null) {
+            Decision fallback = plain == state ? decision : planAgainst(context, plain, settings);
+            if (fallback.kind() == Kind.VANILLA || fallback == Decision.UNHELD_DECISION && restsOnGrid(level, context.getClickedPos(), plain)) return Decision.PLAIN_DECISION;
+            if (fallback.kind() != Kind.FAIL) return fallback;
+        }
+
+        return OverlayContext.outside(() -> planNearby(context, state, settings));
+    }
+
+    private static Decision planNearby(BlockPlaceContext context, BlockState state, OffgridSettings settings) {
+        Level level = context.getLevel();
+        Direction face = context.getClickedFace();
+        BlockPos target = context.getClickedPos();
+        if (!Support.heldFrom(state, face.getOpposite())) return Decision.FAIL_DECISION;
+
+        for (Spot spot : Surfaces.spotsNear(level, target.relative(face.getOpposite()), face, context.getClickLocation(), state)) {
+            Decision decision = planAt(level, spot, state, target, settings, null);
+            if (decision.kind() != Kind.FAIL) return decision;
+        }
+
+        return Decision.FAIL_DECISION;
     }
 
     private static Occupant clickedOn(Level level, BlockPos pos) {
@@ -237,9 +254,9 @@ public class Placement {
 
     private static boolean restsOnGrid(Level level, BlockPos pos, BlockState state) {
         Occupant block = Occupant.real(pos, state, Vec3.ZERO);
-        VoxelShape shape = OverlayShapes.of(state, Vec3.ZERO);
+        VoxelShape shape = block.inOwnSpace(OverlayShapes.of(state, Vec3.ZERO));
         Direction face = Support.direction(state).getOpposite();
-        if (shape.isEmpty() || !Pieces.fits(level, block, null, true) || !Surfaces.touches(level, face, shape.bounds().move(pos))) return false;
+        if (shape.isEmpty() || !Pieces.fits(level, block, null, true) || !Surfaces.touches(level, pos, face, shape.bounds().move(pos))) return false;
         BlockPos surface = pos.relative(face.getOpposite());
         Vec3 flush = Surfaces.nearestOn(level, surface, face, Vec3.atCenterOf(pos).relative(face.getOpposite(), 0.5), null);
         Spot spot = Surfaces.spotFor(level, surface, face, flush, state, null);
@@ -335,7 +352,10 @@ public class Placement {
     private static Decision plan(Level level, Vec3 location, BlockState state, Direction face, BlockPos target, OffgridSettings settings, @Nullable Occupant replaced) {
         BlockPos support = target.relative(face.getOpposite());
         Spot spot = Surfaces.spotFor(level, support, face, location, state, replaced);
-        if (spot == null) return Decision.UNHELD_DECISION;
+        return spot == null ? Decision.UNHELD_DECISION : planAt(level, spot, state, target, settings, replaced);
+    }
+
+    private static Decision planAt(Level level, Spot spot, BlockState state, BlockPos target, OffgridSettings settings, @Nullable Occupant replaced) {
         BlockPos cell = spot.cell();
         Vec3 offset = Blocklogging.lateral(state, spot.offset());
         if (replaced == null) {

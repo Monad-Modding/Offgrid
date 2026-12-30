@@ -8,10 +8,16 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -79,6 +85,11 @@ public class FabricPlatform implements Platform {
         *///?} else {
         return BlockEntityType.Builder.of(factory, block).build(null);
         //?}
+    }
+
+    @Override
+    public boolean clickBlock(Player miner, BlockPos pos, Direction face) {
+        return AttackBlockCallback.EVENT.invoker().interact(miner, miner.level(), InteractionHand.MAIN_HAND, pos, face) == InteractionResult.PASS;
     }
 
     @Override

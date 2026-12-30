@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -62,6 +63,10 @@ public class OverlayShapes {
         if (FAILED.add(state.getBlock())) {
             Offgrid.LOGGER.error("{} could not work out its shape as an overlay, using its default shape", state, e);
         }
+    }
+
+    public static boolean isSame(VoxelShape first, VoxelShape second) {
+        return !Shapes.joinIsNotEmpty(first, second, BooleanOp.NOT_SAME);
     }
 
     private static VoxelShape hanging(BlockState state, Vec3 offset, VoxelShape shape) {

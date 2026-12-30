@@ -7,6 +7,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -98,6 +99,18 @@ public record Occupant(BlockPos pos, BlockState state, Vec3 offset, @Nullable Ov
 
     public VoxelShape shifted(Level level, BlockPos cell) {
         return this.from(cell, this.shifted(level));
+    }
+
+    public VoxelShape filled(Level level) {
+        return this.inOwnSpace(this.outline(level));
+    }
+
+    public VoxelShape filled(Level level, BlockPos cell) {
+        return this.from(cell, this.filled(level));
+    }
+
+    public VoxelShape inOwnSpace(VoxelShape outline) {
+        return Shapes.join(outline, Shapes.block().move(this.offset.x, this.offset.y, this.offset.z), BooleanOp.AND);
     }
 
     public VoxelShape support(Level level, BlockPos cell) {

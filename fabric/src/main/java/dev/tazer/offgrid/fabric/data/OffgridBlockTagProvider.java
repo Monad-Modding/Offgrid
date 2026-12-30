@@ -70,7 +70,7 @@ public class OffgridBlockTagProvider extends FabricTagProvider.BlockTagProvider 
         this.tags(OffgridTags.CAN_OVERLAY, OffgridTags.CAN_BLOCKLOG);
         this.tags(OffgridTags.CAN_OVERLAY, OffgridTags.HANGS_FROM_CEILING);
         this.tags(OffgridTags.CAN_OFFSET, OffgridTags.CAN_OVERLAY);
-        this.tags(OffgridTags.CAN_OFFSET, BlockTags.BEDS);
+        this.tags(OffgridTags.CAN_OFFSET, BlockTags.BEDS, BlockTags.DOORS);
         this.blocks(OffgridTags.CAN_OFFSET, Blocks.TRIPWIRE_HOOK, Blocks.DRAGON_EGG, Blocks.PLAYER_HEAD, Blocks.PLAYER_WALL_HEAD);
         this.tags(OffgridTags.FACING_ATTACHING, BlockTags.WALL_SIGNS);
         this.blocks(OffgridTags.FACING_ATTACHING, Blocks.WALL_TORCH, Blocks.SOUL_WALL_TORCH, Blocks.REDSTONE_WALL_TORCH);

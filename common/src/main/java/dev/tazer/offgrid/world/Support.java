@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -59,7 +60,21 @@ public class Support {
     }
 
     public static BlockState closed(BlockState state) {
-        return state.hasProperty(BlockStateProperties.OPEN) ? state.setValue(BlockStateProperties.OPEN, false) : state;
+        if (!state.hasProperty(BlockStateProperties.OPEN)) return state;
+        BlockState closed = state.setValue(BlockStateProperties.OPEN, false);
+        VoxelShape open = OverlayShapes.still(state.setValue(BlockStateProperties.OPEN, true));
+        if (!OverlayShapes.isSame(OverlayShapes.still(closed), open)) return closed;
+
+        for (Property<?> property : state.getProperties()) {
+            BlockState usual = reset(closed, property);
+            if (!OverlayShapes.isSame(OverlayShapes.still(usual), open) && OverlayShapes.isSame(OverlayShapes.still(usual.setValue(BlockStateProperties.OPEN, true)), open)) return usual;
+        }
+
+        return closed;
+    }
+
+    private static <T extends Comparable<T>> BlockState reset(BlockState state, Property<T> property) {
+        return state.setValue(property, state.getBlock().defaultBlockState().getValue(property));
     }
 
     public static boolean holds(Level level, Occupant occupant) {

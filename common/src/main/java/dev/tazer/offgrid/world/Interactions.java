@@ -8,10 +8,12 @@ import dev.tazer.offgrid.network.OpenOverlaySign;
 import dev.tazer.offgrid.network.OverlayDestruction;
 import dev.tazer.offgrid.network.PickOverlay;
 import dev.tazer.offgrid.network.UseOverlay;
+import dev.tazer.offgrid.platform.Services;
 //? if >=1.21 {
 import net.minecraft.advancements.CriteriaTriggers;
 //?}
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -98,6 +100,12 @@ public class Interactions {
                 }
 
                 if (OverlayContext.call(level, host, overlay, () -> player.blockActionRestricted(level, host, player.gameMode.getGameModeForPlayer()))) return;
+
+                if (!click(level, player, host, overlay)) {
+                    resync(player, level, host);
+                    return;
+                }
+
                 clearDestruction(BREAKING.put(player.getUUID(), new BreakSession(level, player.getId(), packet.pos(), packet.id(), level.getGameTime(), -1)));
                 OverlayContext.run(level, host, overlay, () -> overlay.getState().attack(level, host, player));
             }
@@ -108,7 +116,7 @@ public class Interactions {
 
                 if (!withinReach(player, host)) return;
 
-                if (overlay == null || !level.mayInteract(player, host) || !player.isCreative() && !brokeInTime(level, host, overlay, player, session, packet)) {
+                if (overlay == null || !level.mayInteract(player, host) || !(player.isCreative() ? click(level, player, host, overlay) : brokeInTime(level, host, overlay, player, session, packet))) {
                     resync(player, level, host);
                     return;
                 }
@@ -207,6 +215,11 @@ public class Interactions {
     private static boolean hits(BlockHitResult hit, BlockPos host, Overlay overlay) {
         Vec3 relative = hit.getLocation().subtract(Vec3.atCenterOf(host)).subtract(overlay.getOffset());
         return Math.abs(relative.x) < 1.0000001 && Math.abs(relative.y) < 1.0000001 && Math.abs(relative.z) < 1.0000001;
+    }
+
+    private static boolean click(ServerLevel level, ServerPlayer player, BlockPos host, Overlay overlay) {
+        Direction face = ((BlockHitResult) player.pick(Players.reach(player), 1, false)).getDirection();
+        return OverlayContext.call(level, host, overlay, () -> Services.PLATFORM.clickBlock(player, host, face));
     }
 
     private static boolean brokeInTime(ServerLevel level, BlockPos host, Overlay overlay, ServerPlayer player, @Nullable BreakSession session, BreakOverlay packet) {

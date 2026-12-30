@@ -5,7 +5,6 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.tazer.offgrid.platform.condition.IfModPresent;
 import dev.tazer.offgrid.world.Offsets;
-import dev.tazer.offgrid.world.Overlays;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.pipeline.BlockRenderer;
 import net.caffeinemc.mods.sodium.client.render.model.AbstractBlockRenderContext;
 import net.minecraft.core.BlockPos;
@@ -21,8 +20,8 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class BlockRendererMixin extends AbstractBlockRenderContext {
 
     @ModifyExpressionValue(method = "renderModel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;hasOffsetFunction()Z"))
-    private boolean offgrid$offsetBlocks(boolean original, @Local(argsOnly = true) BlockState state) {
-        return original || Overlays.canOffset(state);
+    private boolean offgrid$offsetBlocks(boolean original) {
+        return true;
     }
 
     @ModifyExpressionValue(method = "renderModel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getOffset(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;"))
@@ -36,11 +35,8 @@ public abstract class BlockRendererMixin extends AbstractBlockRenderContext {
 package dev.tazer.offgrid.mixin.compat.sodium;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.sugar.Local;
 import dev.tazer.offgrid.platform.condition.IfModPresent;
-import dev.tazer.offgrid.world.Overlays;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.pipeline.BlockRenderer;
-import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -51,8 +47,8 @@ import org.spongepowered.asm.mixin.injection.At;
 public class BlockRendererMixin {
 
     @ModifyExpressionValue(method = "renderModel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;hasOffsetFunction()Z"))
-    private boolean offgrid$offsetBlocks(boolean original, @Local(argsOnly = true) BlockState state) {
-        return original || Overlays.canOffset(state);
+    private boolean offgrid$offsetBlocks(boolean original) {
+        return true;
     }
 }
 //?}

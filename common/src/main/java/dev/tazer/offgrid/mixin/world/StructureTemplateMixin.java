@@ -2,6 +2,7 @@ package dev.tazer.offgrid.mixin.world;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.tazer.offgrid.Offgrid;
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.tazer.offgrid.platform.Services;
@@ -11,6 +12,7 @@ import dev.tazer.offgrid.slab.MixedSlabs;
 import dev.tazer.offgrid.world.AssembledCell;
 import dev.tazer.offgrid.world.OffgridChunk;
 import dev.tazer.offgrid.world.OffgridLevel;
+import dev.tazer.offgrid.world.Replacement;
 import dev.tazer.offgrid.world.Scope;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,6 +30,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 //? if >=1.20.5 {
 import net.minecraft.world.level.chunk.status.ChunkStatus;
@@ -115,6 +118,12 @@ public abstract class StructureTemplateMixin {
         }
 
         return Scope.with(Scope.EXACT, Boolean.TRUE, () -> Scope.with(Scope.RESTORING, restoring, () -> original.call(accessor, offset, pivot, settings, random, flags)));
+    }
+
+    @WrapOperation(method = "placeInWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/ServerLevelAccessor;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"))
+    private boolean offgrid$replaceOverlays(ServerLevelAccessor accessor, BlockPos pos, BlockState state, int flags, Operation<Boolean> original) {
+        if (!(accessor instanceof ServerLevel level)) return original.call(accessor, pos, state, flags);
+        return Replacement.all(level, pos).place(level, pos, state, () -> original.call(accessor, pos, state, flags));
     }
 
     @Unique

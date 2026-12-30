@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -87,7 +88,7 @@ public abstract class BlockStateBaseMixin {
         for (Overlay overlay : cell.overlays()) {
             VoxelShape collision = OverlayShapes.collision(level, pos, overlay, context);
             if (!collision.isEmpty()) {
-                result = Shapes.or(result, collision);
+                result = Shapes.joinUnoptimized(result, collision, BooleanOp.OR);
             }
         }
 

@@ -5,14 +5,20 @@ import dev.tazer.offgrid.network.PacketType;
 import dev.tazer.offgrid.platform.Platform;
 import dev.tazer.offgrid.slab.MixedSlabBlock;
 import dev.tazer.offgrid.world.OffgridChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -69,6 +75,11 @@ public class ForgePlatform implements Platform {
     @Override
     public MixedSlabBlock createMixedSlab(BlockBehaviour.Properties properties) {
         return new ForgeMixedSlabBlock(properties);
+    }
+
+    @Override
+    public boolean clickBlock(Player miner, BlockPos pos, Direction face) {
+        return ForgeHooks.onLeftClickBlock(miner, pos, face, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK).getUseItem() != Event.Result.DENY;
     }
 
     @Override

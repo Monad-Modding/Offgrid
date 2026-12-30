@@ -5,8 +5,10 @@ import dev.tazer.offgrid.slab.MixedSlabBlock;
 import dev.tazer.offgrid.slab.MixedSlabBlockEntity;
 import dev.tazer.offgrid.world.OffgridChunk;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -45,6 +47,8 @@ public interface Platform {
     default MixedSlabBlockEntity createMixedSlabEntity(BlockPos pos, BlockState state) {
         return new MixedSlabBlockEntity(pos, state);
     }
+
+    boolean clickBlock(Player miner, BlockPos pos, Direction face);
 
     <T> void sendToServer(PacketType<T> type, T packet);
 

@@ -9,6 +9,10 @@
       "id": "#minecraft:beds",
       "required": false
     },
+    {
+      "id": "#minecraft:doors",
+      "required": false
+    },
     "minecraft:tripwire_hook",
     "minecraft:dragon_egg",
     "minecraft:player_head",
